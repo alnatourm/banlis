@@ -45,3 +45,4 @@ export const riderDeliveries = (db: BanlisClient, riderId: string) =>
 
 export * from './mobile'
 export * from './portal'
+export * from './edge'
