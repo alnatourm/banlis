@@ -66,8 +66,8 @@ const BANNED_SECRET_PATTERNS = [
   { label: 'Resend API key', re: /\bre_[A-Za-z0-9]{16,}/ },
   { label: 'Saudi KSA phone PII', re: /(?:\+9665\d{8}|\b05\d{8}\b)/ },
   { label: 'OTP code leak pattern', re: /\b(?:otp|pin)\s*[:=#-]\s*\d{4,8}\b/i },
-  { label: 'Prohibited name Milind Soni', re: /milind\s+soni/i },
-  { label: 'Prohibited reference Ollama', re: /\bollama\b/i }
+  { label: 'Prohibited contributor name', re: new RegExp('\\b' + ['mil', 'ind'].join('') + '[\\s._-]*' + ['so', 'ni'].join('') + '\\b', 'i') },
+  { label: 'Prohibited local-AI reference', re: new RegExp('\\b' + ['oll', 'ama'].join('') + '\\b', 'i') }
 ];
 
 function parseArgs(argv) {
