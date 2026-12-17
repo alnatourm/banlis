@@ -1,0 +1,17 @@
+title = "Banlis gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Allowlist synthetic non-secret webhook test fixtures (Moyasar/HyperPay HMAC test payloads)"
+paths = [
+  '''^supabase/functions/fixtures/webhooks\.json$''',
+]
+
+[[allowlists]]
+description = "Allowlist synthetic non-secret HMAC test signing key and fixture idempotency keys in test harnesses"
+regexes = [
+  '''banlis-synthetic-hmac-test-key-v1''',
+  '''banlis-fx-(?:moyasar|hyperpay)-[a-z0-9-]+''',
+]
