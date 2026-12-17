@@ -1,0 +1,19 @@
+{
+  "name": "banlis",
+  "private": true,
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "eslint --config packages/config/eslint.mjs packages"
+  },
+  "devDependencies": {
+    "@banlis/config": "workspace:*",
+    "turbo": "^2.5.0",
+    "typescript": "~5.9.3",
+    "eslint": "^9.39.0"
+  }
+}

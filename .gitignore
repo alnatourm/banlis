@@ -1,0 +1,17 @@
+node_modules/
+.turbo/
+.expo/
+.next/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+*.log
+.env*
+!.env.example
+*.p8
+*.p12
+*.pem
+*.keystore
+*.jks
+.DS_Store
