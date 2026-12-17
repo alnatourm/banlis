@@ -44,3 +44,4 @@ export const riderDeliveries = (db: BanlisClient, riderId: string) =>
     .eq('rider_id', riderId).order('created_at', { ascending: false })
 
 export * from './mobile'
+export * from './portal'
