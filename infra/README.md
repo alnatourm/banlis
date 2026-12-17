@@ -1,14 +1,15 @@
 # Banlis — Infrastructure & Release Automation
 
-Stage 2A deliverable. Everything here is **configuration only**: no secrets, no
-cloud projects, no external changes. Companion plan:
-`docs/INFRA_PLAN_BANLIS.md`.
+Stage 2A + Stage 3 automation deliverables. Everything here is **configuration
+and verification tooling only**: no secrets, no cloud projects, no external
+changes. Companion plan: `docs/INFRA_PLAN_BANLIS.md`.
 
 ## Layout
 
 | Path | Purpose |
 |---|---|
 | `.github/workflows/ci.yml` | Quality gates on every PR to `dev` / `main` and every push to `dev` |
+| `.github/workflows/banlis-hygiene-and-verify.yml` | Additive workflow running `node infra/scripts/verify-monorepo.mjs` on PRs and pushes to `dev` / `main` |
 | `.github/actions/setup/` | Pinned Node 22 + pnpm 10.33 + store cache + dependency install |
 | `.github/actions/run-workspace-task/` | Runs a workspace script safely, skips cleanly before the scaffold exists |
 | `.github/PULL_REQUEST_TEMPLATE.md` | SOP sections: scope, AR/EN screenshots, migration impact, rollback, QC evidence |
@@ -16,6 +17,9 @@ cloud projects, no external changes. Companion plan:
 | `infra/eas/eas.json` | EAS build/submit profiles shared by Customer and Rider apps |
 | `infra/eas/README.md` | How to wire the profiles into each Expo app |
 | `infra/env/.env.example` | Canonical environment variable **names** for every surface |
+| `infra/scripts/verify-monorepo.mjs` | Cross-platform hygiene, env contract, typecheck, lint, test (and optional `--with-build`) gate |
+| `infra/scripts/check-dev-toolchain.ps1` | Non-destructive Windows PowerShell local toolchain diagnostic |
+| `infra/scripts/bootstrap-local.ps1` | Safe Windows PowerShell local onboarding script |
 | `infra/scripts/validate-env.mjs` | Env contract validator (names and shapes only, never values) |
 | `infra/scripts/lint-migrations.mjs` | Static migration lint (naming, order, transaction safety) |
 | `infra/ci/auth-stub.sql` | CI-only `auth` schema stub so migrations replay on plain PostGIS |
@@ -33,6 +37,7 @@ Branch protection on `dev` and `main` should require exactly these check names:
 | `env-contract` | Every required env **name** is documented; no secret sits behind a public prefix |
 | `migration-lint` | Static lint, then every migration applied from zero to PostGIS, then an RLS gate |
 | `build-web` | `next build` for merchant and admin portals with placeholder build-time values |
+| `hygiene-and-verify` | Additive gate running `node infra/scripts/verify-monorepo.mjs` (`banlis-hygiene-and-verify.yml`) |
 
 `env-contract` is an extra gate beyond the plan's six; it is what keeps
 `infra/env/.env.example` honest as the app grows.
@@ -59,6 +64,12 @@ failing script fails the job.
 ## Local usage
 
 ```bash
+# Full hygiene + env contract + typecheck + lint + test gate
+node infra/scripts/verify-monorepo.mjs
+
+# Include workspace build verification
+node infra/scripts/verify-monorepo.mjs --with-build
+
 # Env contract for one surface, using your local .env
 node infra/scripts/validate-env.mjs --app customer-mobile --env-file .env.local
 
@@ -73,6 +84,13 @@ node infra/scripts/lint-migrations.mjs --dir supabase/migrations
 
 # Apply migrations locally (needs a Postgres with PostGIS)
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f infra/ci/auth-stub.sql   # CI only, never a hosted project
+```
+
+Windows PowerShell onboarding and diagnostics:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File infra/scripts/check-dev-toolchain.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File infra/scripts/bootstrap-local.ps1
 ```
 
 ## Secrets policy
