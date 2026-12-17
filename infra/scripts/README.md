@@ -70,6 +70,27 @@ powershell -NoProfile -ExecutionPolicy Bypass -File infra/scripts/bootstrap-loca
 powershell -NoProfile -ExecutionPolicy Bypass -File infra/scripts/bootstrap-local.ps1 -SkipInstall -SkipEnvInit
 ```
 
+## `prepare-dev-release.ps1`
+
+Non-destructive Windows PowerShell dev-release preflight helper that outputs a
+consolidated readiness summary without modifying git state, installing packages,
+or printing environment values:
+
+1. Inspects current git branch, HEAD commit, and working tree cleanliness.
+2. Runs `infra/scripts/check-dev-toolchain.ps1` (unless `-SkipToolchain` is passed).
+3. Runs `node infra/scripts/verify-monorepo.mjs` (with `--with-build` when `-WithBuild` is passed).
+4. Runs `node infra/scripts/verify-edge-fixtures.mjs`.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File infra/scripts/prepare-dev-release.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File infra/scripts/prepare-dev-release.ps1 -WithBuild
+powershell -NoProfile -ExecutionPolicy Bypass -File infra/scripts/prepare-dev-release.ps1 -StrictToolchain
+powershell -NoProfile -ExecutionPolicy Bypass -File infra/scripts/prepare-dev-release.ps1 -SkipToolchain -Json
+powershell -NoProfile -ExecutionPolicy Bypass -File infra/scripts/prepare-dev-release.ps1 -Help
+```
+
+Exit codes: `0` ready (no `FAIL` checks), `1` not ready.
+
 ## `validate-env.mjs`
 
 Validates the environment contract for each surface:
@@ -98,6 +119,38 @@ secrets.
 
 Exit codes: `0` pass, `1` violation, `2` usage error. `--strict` promotes
 warnings to failures.
+
+## `check-live-env.mjs`
+
+Cross-surface live environment contract validator aligned with
+`validate-env.mjs` and `docs/DEPLOYMENT_RUNBOOK.md`. Validates `customer-mobile`,
+`rider-mobile`, `merchant-web`, `admin-web`, `edge-functions`, and `ci`:
+
+- Rejects missing/empty variables, placeholder values, embedded URL credentials,
+  non-HTTPS live URLs/DSNs, and `localhost` targets outside `local`/`development`.
+- Blocks server-only secret names, secret token prefixes (`whsec_`, `sk_live_`,
+  `re_`), `service_role` JWTs, and values matching server secrets behind
+  `EXPO_PUBLIC_` / `NEXT_PUBLIC_`.
+- Verifies cross-surface consistency across selected surfaces: shared Supabase
+  project URL origin, shared anon key, aligned `EXPO_PUBLIC_ENV`/`NEXT_PUBLIC_ENV`,
+  distinct `MAPS_SERVER_API_KEY` vs mobile Maps keys, and distinct staging/prod
+  CI DB passwords.
+- Never prints, logs, or stores variable values.
+
+```bash
+node infra/scripts/check-live-env.mjs --all
+node infra/scripts/check-live-env.mjs --env-file .env.staging --all --strict
+node infra/scripts/check-live-env.mjs --app customer-mobile,merchant-web --json
+node infra/scripts/check-live-env.mjs --help
+```
+
+Run its unit/contract test suite with Node's built-in test runner:
+
+```bash
+node --test infra/scripts/check-live-env.test.mjs
+```
+
+Exit codes: `0` pass, `1` contract violation, `2` usage error.
 
 ## `lint-migrations.mjs`
 
