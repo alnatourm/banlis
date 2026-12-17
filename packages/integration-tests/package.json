@@ -1,0 +1,20 @@
+{
+  "name": "@banlis/integration-tests",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@banlis/shared": "workspace:*",
+    "@banlis/api-client": "workspace:*"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "@types/node": "^22",
+    "typescript": "~5.9.3",
+    "vitest": "^4.0.0"
+  }
+}
