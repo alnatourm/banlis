@@ -1,3 +1,4 @@
+import { computeRiderPayoutSar } from './payout.ts'
 import { handleCors, jsonResponse, errorResponse } from '../_shared/cors.ts'
 import { createServiceClient, resolveCallerContext } from '../_shared/supabase.ts'
 
@@ -102,16 +103,6 @@ function haversineMeters(a: LatLng, b: LatLng): number {
     sinLat * sinLat +
     Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * sinLng * sinLng
   return Math.round(2 * earthRadiusMeters * Math.asin(Math.min(1, Math.sqrt(h))))
-}
-
-function computeRiderPayoutSar(
-  deliveryFeeSar: number,
-  tripDistanceMeters: number,
-): number {
-  const feeShare = Math.round(deliveryFeeSar * 0.8 * 100) / 100
-  const distancePay =
-    Math.round((5 + (tripDistanceMeters / 1000) * 1.5) * 100) / 100
-  return Math.max(feeShare, distancePay, 8.0)
 }
 
 async function isAuthorizedForOrder(

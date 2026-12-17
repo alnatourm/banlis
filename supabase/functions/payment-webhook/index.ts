@@ -652,6 +652,41 @@ Deno.serve(async (req: Request): Promise<Response> => {
     ]
   }
 
+  const transitions: Array<'placed' | 'cancelled' | 'refunded'> = []
+  if (order.status === 'pending_payment') {
+    if (event.eventType === 'captured') transitions.push('placed')
+    if (event.eventType === 'cancelled') transitions.push('cancelled')
+  } else if (nextPaymentStatus === 'refunded' && order.status !== 'refunded') {
+    // Migration 0002 permits refunds only after delivery or cancellation.
+    if (['placed', 'accepted', 'preparing', 'ready_for_pickup', 'picked_up', 'arriving'].includes(order.status)) {
+      transitions.push('cancelled')
+    }
+    transitions.push('refunded')
+  }
+
+  for (const status of transitions) {
+    const { error } = await supabase.rpc('transition_order_status', {
+      p_order_id: order.id,
+      p_next_status: status,
+      p_reason: event.reason ?? `Payment ${event.eventType} via ${event.provider}`,
+    })
+    if (error) return errorResponse('ORDER_TRANSITION_FAILED', error.message, 409)
+    nextOrderStatus = status
+  }
+
+  // Sync payment status before acknowledging the event.
+  if (nextOrderPaymentStatus !== order.payment_status) {
+    const { error: payStatusErr } = await supabase
+      .from('orders')
+      .update({ payment_status: nextOrderPaymentStatus })
+      .eq('id', order.id)
+
+    if (payStatusErr) {
+      return errorResponse('ORDER_PAYMENT_SYNC_FAILED', payStatusErr.message, 500)
+    }
+  }
+
+  // Commit refund totals and the event key together only after order writes succeed.
   const { error: updatePayErr } = await supabase
     .from('payments')
     .update({
@@ -667,76 +702,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   if (updatePayErr) {
     return errorResponse('PAYMENT_UPDATE_FAILED', updatePayErr.message, 500)
-  }
-
-  // Sync orders.payment_status first
-  if (nextOrderPaymentStatus !== order.payment_status) {
-    const { error: payStatusErr } = await supabase
-      .from('orders')
-      .update({ payment_status: nextOrderPaymentStatus })
-      .eq('id', order.id)
-
-    if (payStatusErr) {
-      return errorResponse('ORDER_PAYMENT_SYNC_FAILED', payStatusErr.message, 500)
-    }
-  }
-
-  // Canonical order state transitions via transition_order_status() RPC
-  if (event.eventType === 'captured' && order.status === 'pending_payment') {
-    const { data: transitioned, error: transErr } = await supabase.rpc(
-      'transition_order_status',
-      {
-        p_order_id: order.id,
-        p_next_status: 'placed',
-        p_reason: `Payment captured via ${event.provider}`,
-      },
-    )
-    if (transErr) {
-      return errorResponse('ORDER_TRANSITION_FAILED', transErr.message, 409)
-    }
-    if (transitioned && typeof (transitioned as { status?: string }).status === 'string') {
-      nextOrderStatus = (transitioned as { status: string }).status
-    } else {
-      nextOrderStatus = 'placed'
-    }
-  } else if (event.eventType === 'cancelled' && order.status === 'pending_payment') {
-    const { data: transitioned, error: transErr } = await supabase.rpc(
-      'transition_order_status',
-      {
-        p_order_id: order.id,
-        p_next_status: 'cancelled',
-        p_reason: event.reason ?? `Payment voided via ${event.provider}`,
-      },
-    )
-    if (transErr) {
-      return errorResponse('ORDER_TRANSITION_FAILED', transErr.message, 409)
-    }
-    if (transitioned && typeof (transitioned as { status?: string }).status === 'string') {
-      nextOrderStatus = (transitioned as { status: string }).status
-    } else {
-      nextOrderStatus = 'cancelled'
-    }
-  } else if (
-    nextPaymentStatus === 'refunded' &&
-    order.status !== 'refunded' &&
-    order.status !== 'pending_payment'
-  ) {
-    const { data: transitioned, error: transErr } = await supabase.rpc(
-      'transition_order_status',
-      {
-        p_order_id: order.id,
-        p_next_status: 'refunded',
-        p_reason: event.reason ?? `Full refund via ${event.provider}`,
-      },
-    )
-    if (transErr) {
-      return errorResponse('ORDER_TRANSITION_FAILED', transErr.message, 409)
-    }
-    if (transitioned && typeof (transitioned as { status?: string }).status === 'string') {
-      nextOrderStatus = (transitioned as { status: string }).status
-    } else {
-      nextOrderStatus = 'refunded'
-    }
   }
 
   return jsonResponse({

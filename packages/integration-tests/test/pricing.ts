@@ -1,6 +1,7 @@
+import { computeRiderPayoutSar as dispatchPayout } from '../../../supabase/functions/dispatch-rider/payout'
 import type { PGlite } from '@electric-sql/pglite'
 import { describe, expect, it } from 'vitest'
-import { halalasToSar, sarToHalalas, vatBreakdown } from '@banlis/shared'
+import { computeRiderPayoutSar, halalasToSar, sarToHalalas, vatBreakdown } from '@banlis/shared'
 import { extract, sql } from './migrations'
 
 export function pricingTests(db: PGlite) {
@@ -60,8 +61,11 @@ export function pricingTests(db: PGlite) {
       expect(sql).toMatch(/ELSE\s+v_initial_status\s*:= 'pending_payment';\s+v_initial_pay_status\s*:= 'pending'/)
     })
 
-    it.each([[2, 500, 800], [20.01, 1000, 1601], [4, 3010, 952]])(
+    it.each([[0, 0, 800], [0, 2010, 802], [2, 500, 800], [20.01, 1000, 1601], [4, 3010, 952]])(
       'checks both rider payout paths for %s SAR and %i metres', async (fee, distance, expected) => {
+        const payout = computeRiderPayoutSar(fee, distance)
+        expect(dispatchPayout(fee, distance)).toBe(payout)
+        expect(sarToHalalas(payout)).toBe(expected)
         const formulas = [...sql.matchAll(/v_rider_payout\s*:=\s*(GREATEST\([^;]+);/g)]
         expect(formulas).toHaveLength(2)
         for (const [, formula] of formulas) {

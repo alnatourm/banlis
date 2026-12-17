@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  allowedTransitions, canTransition, cartItemSchema, crSchema, halalasToSar,
+  allowedTransitions, canTransition, cartItemSchema, computeRiderPayoutSar, crSchema, halalasToSar,
   localize, orderStatusSchema, phoneSchema, roleSchema, sarToHalalas,
   shortAddressSchema, vatBreakdown, vatNumberSchema,
 } from '../src'
@@ -25,16 +25,25 @@ describe('order permissions', () => {
     expect(allowedTransitions('placed', 'customer')).toEqual(['cancelled'])
     expect(allowedTransitions('accepted', 'customer')).toEqual([])
     expect(canTransition('preparing', 'cancelled', 'merchant_owner')).toBe(true)
-    expect(canTransition('preparing', 'refunded', 'admin')).toBe(true)
+    expect(canTransition('preparing', 'refunded', 'admin')).toBe(false)
+    for (const state of ['delivered', 'cancelled'] as const)
+      expect(canTransition(state, 'refunded', 'admin')).toBe(true)
     for (const role of roleSchema.options) {
       for (const state of orderStatusSchema.options) {
         if (role !== 'admin') expect(canTransition(state, 'refunded', role)).toBe(false)
         expect(canTransition(state, state, role)).toBe(false)
       }
       for (const end of ['delivered', 'cancelled', 'refunded'] as const)
-        expect(allowedTransitions(end, role)).toEqual([])
+        expect(allowedTransitions(end, role)).toEqual(role === 'admin' && end !== 'refunded' ? ['refunded'] : [])
     }
   })
+})
+
+describe('rider payout in SAR', () => {
+  it.each([[0, 0, 8], [2, 500, 8], [10, 2000, 8], [20.01, 1000, 16.01], [4, 3010, 9.52], [0, 2010, 8.02]])(
+    'pays the greatest of floor, fee share and distance for %s SAR and %i metres', (fee, distance, expected) => {
+      expect(computeRiderPayoutSar(fee, distance)).toBe(expected)
+    })
 })
 
 describe('SAR numeric(10,2)', () => {

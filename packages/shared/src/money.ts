@@ -36,3 +36,10 @@ export function vatBreakdown({
   const vat = Math.floor((taxable * vatBasisPoints + 5000) / 10000)
   return { merchandise, taxable, vat, total: checked(taxable + vat + checked(tip)) }
 }
+
+export function computeRiderPayoutSar(deliveryFeeSar: number, tripDistanceMeters: number): number {
+  // Round in halalas using integer metres to preserve SQL half-up ties.
+  const feeShare = Math.round(deliveryFeeSar * 80)
+  const distancePay = 500 + Math.round(tripDistanceMeters * 15 / 100)
+  return Math.max(feeShare, distancePay, 800) / 100
+}

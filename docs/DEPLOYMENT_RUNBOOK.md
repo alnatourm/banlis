@@ -39,7 +39,7 @@ Confirm the branch is clean, the commit is recorded in the release checklist, an
 4. Verify tables, RLS, RPC availability, seeded Riyadh/Jeddah/Dammam cities, and a read-only smoke query.
 5. Keep the previous database backup/rollback plan available before production execution.
 
-The repository has no committed `supabase/config.toml`; use the linked project configuration supplied by the deployment environment.
+The committed `supabase/config.toml` sets `project_id = "banlis"`. The `payment-webhook` function uses `verify_jwt = false` and verifies gateway HMAC signatures. Both `dispatch-rider` and `send-notification` use `verify_jwt = true`.
 
 ## Edge Functions
 

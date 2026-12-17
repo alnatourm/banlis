@@ -67,11 +67,11 @@ describe('order and delivery lifecycle', () => {
     }
   })
 
-  it('records the existing admin refund mismatch between role hints and the SQL gate', async () => {
+  it('matches admin refund permissions to the SQL gate', async () => {
     for (const state of orderStatusSchema.options) {
       const resolved = state === 'cancelled' || state === 'delivered'
       expect(await valid(state, 'refunded')).toBe(resolved)
-      expect(canTransition(state, 'refunded', 'admin')).toBe(!resolved && state !== 'refunded')
+      expect(canTransition(state, 'refunded', 'admin')).toBe(resolved)
       expect(canTransition(state, 'refunded', 'customer')).toBe(false)
     }
   })

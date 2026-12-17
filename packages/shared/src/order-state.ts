@@ -16,15 +16,15 @@ const resolution = ['admin'] as const
 // policy and audit requirements. Partial refunds belong to payment_status.
 type Next = Partial<Record<OrderStatus, readonly Role[]>>
 const transitions: Record<OrderStatus, Next> = {
-  pending_payment: { placed: resolution, cancelled: ['customer', 'admin'], refunded: resolution },
-  placed: { accepted: merchants, cancelled: ['customer', ...merchants], refunded: resolution },
-  accepted: { preparing: merchants, cancelled: merchants, refunded: resolution },
-  preparing: { ready_for_pickup: merchants, cancelled: merchants, refunded: resolution },
-  ready_for_pickup: { picked_up: dispatch, refunded: resolution },
-  picked_up: { arriving: dispatch, refunded: resolution },
-  arriving: { delivered: dispatch, refunded: resolution },
-  delivered: {},
-  cancelled: {},
+  pending_payment: { placed: resolution, cancelled: ['customer', 'admin'] },
+  placed: { accepted: merchants, cancelled: ['customer', ...merchants] },
+  accepted: { preparing: merchants, cancelled: merchants },
+  preparing: { ready_for_pickup: merchants, cancelled: merchants },
+  ready_for_pickup: { picked_up: dispatch },
+  picked_up: { arriving: dispatch },
+  arriving: { delivered: dispatch },
+  delivered: { refunded: resolution },
+  cancelled: { refunded: resolution },
   refunded: {},
 }
 
