@@ -1,7 +1,74 @@
 # Banlis — infrastructure scripts
 
-Two dependency-free Node scripts (Node 18+). Both print **names and statuses
-only**; neither reads a secret into output, writes files, or calls the network.
+Dependency-free Node scripts (Node 22+) and Windows PowerShell helpers. All
+scripts avoid printing secret values and never write credentials to tracked
+files.
+
+## `verify-monorepo.mjs`
+
+Cross-platform Node script that runs the full Banlis hygiene and quality gate:
+
+1. **OTECH repo hygiene** — fails if prohibited legacy contributor/brand terms,
+   prohibited local-AI tool references, or tracked non-example `.env` files are
+   present in the repository.
+2. **Environment contract** — runs `validate-env.mjs --all --check-example`
+   against `infra/env/.env.example` (and root `.env.example` when present).
+3. **Workspace checks** — runs `pnpm typecheck`, `pnpm lint`, and `pnpm test`.
+4. **Optional build** — runs `pnpm build` when `--with-build` is passed.
+
+```bash
+node infra/scripts/verify-monorepo.mjs
+node infra/scripts/verify-monorepo.mjs --with-build
+node infra/scripts/verify-monorepo.mjs --env-file .env.local
+node infra/scripts/verify-monorepo.mjs --strict
+node infra/scripts/verify-monorepo.mjs --help
+```
+
+Exit codes: `0` pass, `1` check failed, `2` usage error.
+
+## `check-dev-toolchain.ps1`
+
+Non-destructive Windows PowerShell diagnostic script that reports installed
+versions, environment variables, and paths for:
+
+- `node` (`>=22`)
+- `pnpm`
+- `git`
+- `gh` (GitHub CLI)
+- `java` / `JDK 17+` (and `JAVA_HOME`)
+- `ANDROID_HOME` / `adb`
+- `supabase` (Supabase CLI)
+- `deno`
+- `docker`
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File infra/scripts/check-dev-toolchain.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File infra/scripts/check-dev-toolchain.ps1 -Json
+powershell -NoProfile -ExecutionPolicy Bypass -File infra/scripts/check-dev-toolchain.ps1 -Strict
+```
+
+By default, diagnostic mode exits `0` after reporting status (`OK`, `WARN`,
+`MISSING`). Pass `-Strict` to exit `1` when any check reports `WARN` or
+`MISSING`.
+
+## `bootstrap-local.ps1`
+
+Safe Windows PowerShell local onboarding script that:
+
+1. Runs `infra/scripts/check-dev-toolchain.ps1` and verifies `node`, `pnpm`,
+   and `git` are on `PATH`.
+2. Installs workspace dependencies via `pnpm install --frozen-lockfile`.
+3. Validates `.env` templates (`infra/env/.env.example` and `.env.example`)
+   via `validate-env.mjs` without overwriting any existing `.env` or `.env.local`
+   files (creates root `.env` from `.env.example` only when missing, unless
+   `-SkipEnvInit` is passed).
+4. Runs `node infra/scripts/verify-monorepo.mjs`.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File infra/scripts/bootstrap-local.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File infra/scripts/bootstrap-local.ps1 -WithBuild
+powershell -NoProfile -ExecutionPolicy Bypass -File infra/scripts/bootstrap-local.ps1 -SkipInstall -SkipEnvInit
+```
 
 ## `validate-env.mjs`
 
