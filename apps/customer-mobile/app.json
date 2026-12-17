@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Banlis",
+    "slug": "banlis-customer",
+    "scheme": "banlis-customer",
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Banlis uses your location to check delivery coverage."
+        }
+      ]
+    ],
+    "ios": {
+      "bundleIdentifier": "sa.banlis.customer"
+    },
+    "android": {
+      "package": "sa.banlis.customer"
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}

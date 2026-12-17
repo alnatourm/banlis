@@ -42,3 +42,5 @@ export const getRider = (db: BanlisClient, riderId: string) =>
 export const riderDeliveries = (db: BanlisClient, riderId: string) =>
   db.from('deliveries').select('id,order_id,status,distance_meters,rider_payout_sar,offer_expires_at')
     .eq('rider_id', riderId).order('created_at', { ascending: false })
+
+export * from './mobile'

@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Banlis Rider",
+    "slug": "banlis-rider",
+    "scheme": "banlis-rider",
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Banlis shares your location during active deliveries."
+        }
+      ]
+    ],
+    "ios": {
+      "bundleIdentifier": "sa.banlis.rider"
+    },
+    "android": {
+      "package": "sa.banlis.rider"
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}

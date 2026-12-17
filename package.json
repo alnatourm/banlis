@@ -8,12 +8,13 @@
   "scripts": {
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "lint": "eslint --config packages/config/eslint.mjs packages"
+    "lint": "eslint --config packages/config/eslint.mjs packages apps",
+    "build": "turbo run build"
   },
   "devDependencies": {
     "@banlis/config": "workspace:*",
+    "eslint": "^9.39.0",
     "turbo": "^2.5.0",
-    "typescript": "~5.9.3",
-    "eslint": "^9.39.0"
+    "typescript": "~5.9.3"
   }
 }

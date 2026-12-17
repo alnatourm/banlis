@@ -1,23 +1,78 @@
 // Read models derived from migration 0001. Writes require separate server-side guards.
 import type { OrderStatus, Role } from '@banlis/shared'
 
-export type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
+export type Json =
+  | null
+  | boolean
+  | number
+  | string
+  | Json[]
+  | { [key: string]: Json }
 export type Enums = {
   user_role: Role
   preferred_lang: 'ar' | 'en'
-  merchant_type: 'restaurant' | 'grocery' | 'pharmacy' | 'bakery' | 'coffee' | 'sweets' | 'essentials'
+  merchant_type:
+    | 'restaurant'
+    | 'grocery'
+    | 'pharmacy'
+    | 'bakery'
+    | 'coffee'
+    | 'sweets'
+    | 'essentials'
   merchant_member_role: 'owner' | 'manager' | 'staff'
   modifier_selection_type: 'single' | 'multiple'
   order_status: OrderStatus
-  payment_method_type: 'mada' | 'apple_pay' | 'stc_pay' | 'card' | 'cod' | 'wallet'
-  payment_status_type: 'pending' | 'authorized' | 'captured' | 'failed' | 'cancelled' | 'refunded' | 'partially_refunded'
+  payment_method_type:
+    | 'mada'
+    | 'apple_pay'
+    | 'stc_pay'
+    | 'card'
+    | 'cod'
+    | 'wallet'
+  payment_status_type:
+    | 'pending'
+    | 'authorized'
+    | 'captured'
+    | 'failed'
+    | 'cancelled'
+    | 'refunded'
+    | 'partially_refunded'
   rider_vehicle_type: 'motorcycle' | 'car' | 'bicycle' | 'van'
-  rider_kyc_status: 'pending' | 'under_review' | 'approved' | 'rejected' | 'suspended'
+  rider_kyc_status:
+    | 'pending'
+    | 'under_review'
+    | 'approved'
+    | 'rejected'
+    | 'suspended'
   rider_availability: 'offline' | 'online' | 'busy'
-  delivery_status: 'pending_assignment' | 'offered' | 'accepted' | 'arrived_at_merchant' | 'picked_up' | 'en_route' | 'arrived_at_customer' | 'delivered' | 'rejected' | 'cancelled' | 'expired' | 'failed'
-  wallet_tx_type: 'topup' | 'payment' | 'refund' | 'cashback' | 'adjustment' | 'rider_payout' | 'withdrawal'
+  delivery_status:
+    | 'pending_assignment'
+    | 'offered'
+    | 'accepted'
+    | 'arrived_at_merchant'
+    | 'picked_up'
+    | 'en_route'
+    | 'arrived_at_customer'
+    | 'delivered'
+    | 'rejected'
+    | 'cancelled'
+    | 'expired'
+    | 'failed'
+  wallet_tx_type:
+    | 'topup'
+    | 'payment'
+    | 'refund'
+    | 'cashback'
+    | 'adjustment'
+    | 'rider_payout'
+    | 'withdrawal'
   promo_discount_type: 'percentage' | 'fixed_sar' | 'free_delivery'
-  zatca_clearance_status: 'pending' | 'reported' | 'cleared' | 'failed' | 'not_required'
+  zatca_clearance_status:
+    | 'pending'
+    | 'reported'
+    | 'cleared'
+    | 'failed'
+    | 'not_required'
 }
 
 export type Cart = {
@@ -193,20 +248,131 @@ export type NearbyArgs = Coordinates & {
   p_offset?: number
 }
 
-type ReadTable<Row> = { Row: Row; Insert: never; Update: never; Relationships: [] }
+export type Named = { id: string; name_ar: string; name_en: string }
+export type Dish = Named & {
+  branch_id: string
+  price_sar: number
+  calories: number | null
+  is_active: boolean
+  is_available: boolean
+  sort_order: number
+}
+export type Option = Named & {
+  modifier_group_id: string
+  price_delta_sar: number
+  calories: number | null
+  is_available: boolean
+}
+export type Group = Named & {
+  min_selections: number
+  max_selections: number
+  is_active: boolean
+}
+export type Address = {
+  user_id: string
+  city_id: string
+  location: string
+  short_address: string
+  building_number: string
+  postal_code: string
+  district_ar?: string
+  district_en?: string
+  street_name_ar?: string
+  street_name_en?: string
+}
+export type Review = {
+  order_id: string
+  customer_id: string
+  merchant_id: string
+  branch_id: string
+  rider_id: string | null
+  merchant_rating: number
+  rider_rating: number
+}
+export type Checkout = {
+  p_cart_id: string
+  p_address_id: string
+  p_payment_method: Enums['payment_method_type']
+  p_promo_code?: string | null
+  p_tip_sar?: number
+  p_notes?: string | null
+}
+export type Proof = {
+  p_delivery_id: string
+  p_otp: string
+  p_pod_photo_url?: string | null
+  p_cod_collected_sar?: number | null
+}
+export type RiderLocation = {
+  rider_id: string
+  location: unknown
+  recorded_at: string
+}
+type Write<Row, Insert, Update = Partial<Insert>> = {
+  Row: Row
+  Insert: Insert
+  Update: Update
+  Relationships: []
+}
+type ReadTable<Row> = {
+  Row: Row
+  Insert: never
+  Update: never
+  Relationships: []
+}
 export type Database = {
   public: {
     Tables: {
-      carts: ReadTable<Cart>
-      cart_items: ReadTable<CartItem>
-      cart_item_modifiers: ReadTable<CartItemModifier>
+      cities: ReadTable<Named & { slug: string }>
+      user_addresses: Write<Address & { id: string }, Address>
+      merchants: ReadTable<
+        Named & { vat_registration_number: string | null; is_active: boolean }
+      >
+      menu_items: ReadTable<Dish>
+      modifier_groups: ReadTable<Group>
+      modifier_options: ReadTable<Option>
+      menu_item_modifier_groups: ReadTable<{
+        menu_item_id: string
+        modifier_group_id: string
+      }>
+      rider_locations: Write<RiderLocation, RiderLocation>
+      reviews: Write<Review, Review>
+      wallets: ReadTable<{ user_id: string; balance_sar: number }>
+      carts: Write<Cart, Pick<Cart, 'customer_id' | 'branch_id'>>
+      cart_items: Write<
+        CartItem,
+        Pick<
+          CartItem,
+          'cart_id' | 'menu_item_id' | 'quantity' | 'special_instructions'
+        >
+      >
+      cart_item_modifiers: Write<CartItemModifier, CartItemModifier>
       orders: ReadTable<Order>
       order_items: ReadTable<OrderItem>
-      rider_profiles: ReadTable<RiderProfile>
+      order_item_modifiers: ReadTable<{
+        order_item_id: string
+        modifier_option_id: string | null
+      }>
+      rider_profiles: Write<
+        RiderProfile,
+        never,
+        Pick<RiderProfile, 'availability'>
+      >
       deliveries: ReadTable<Delivery>
     }
     Views: Record<never, never>
     Functions: {
+      place_order_from_cart: { Args: Checkout; Returns: Order }
+      transition_order_status: {
+        Args: {
+          p_order_id: string
+          p_next_status: OrderStatus
+          p_reason?: string | null
+        }
+        Returns: Order
+      }
+      claim_delivery_offer: { Args: { p_order_id: string }; Returns: Delivery }
+      complete_delivery_with_pod: { Args: Proof; Returns: Delivery }
       nearby_branches: { Args: NearbyArgs; Returns: NearbyBranch[] }
       check_delivery_zone: { Args: Coordinates; Returns: DeliveryZone[] }
     }
