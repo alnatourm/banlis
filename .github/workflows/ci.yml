@@ -177,6 +177,16 @@ jobs:
           fi
           psql --version
 
+      - name: Reset preinstalled public PostGIS extensions for Supabase schema parity
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -c "
+            DROP EXTENSION IF EXISTS postgis_tiger_geocoder CASCADE;
+            DROP EXTENSION IF EXISTS postgis_topology CASCADE;
+            DROP EXTENSION IF EXISTS postgis CASCADE;
+            DROP EXTENSION IF EXISTS fuzzystrmatch CASCADE;
+          "
+
       - name: Bootstrap CI-only Supabase auth stub
         run: psql -X -v ON_ERROR_STOP=1 -f infra/ci/auth-stub.sql
 
