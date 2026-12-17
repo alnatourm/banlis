@@ -1,0 +1,24 @@
+{
+  "name": "@banlis/mobile",
+  "private": true,
+  "version": "0.0.0",
+  "exports": {
+    ".": "./src/index.tsx",
+    "./geo": "./src/geo.ts"
+  },
+  "dependencies": {
+    "@banlis/api-client": "workspace:*",
+    "@banlis/ui": "workspace:*",
+    "@banlis/shared": "workspace:*",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "react-native-safe-area-context": "~5.6.0",
+    "expo-location": "~19.0.8"
+  },
+  "devDependencies": {
+    "@types/react": "~19.1.10"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

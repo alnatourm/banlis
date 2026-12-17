@@ -700,3 +700,38 @@ export const banlisTheme = {
   },
 };
 ```
+
+---
+
+## 10. Complete Google Stitch Screen Registry (`projects/198428719167064388`)
+
+All **26 screens** across the 4 Banlis applications are rendered in Google Stitch under Design System `assets/6649238605911408887` (*Banlis KSA Design System v1.0*):
+
+| # | Screen Title | Device | Dimensions | Stitch Screen Resource |
+|---|---|---|---|---|
+| 1 | Banlis (بانليس) — Home (RTL) | `MOBILE` | `780×2466` | `projects/198428719167064388/screens/8fa950500f2f4ff092fe6aa06f7ddb3b` |
+| 2 | Banlis (بانليس) — Merchant Portal (RTL) | `DESKTOP` | `2560×2088` | `projects/198428719167064388/screens/a8fa4797f6304313b06205115e45c831` |
+| 3 | Banlis (بانليس) — C-01 Onboarding (RTL) | `MOBILE` | `780×1768` | `projects/198428719167064388/screens/b42dd88ba4684ecb869901a1d4867f1f` |
+| 4 | Banlis (بانليس) — C-02 Phone OTP Login (RTL) | `MOBILE` | `780×1768` | `projects/198428719167064388/screens/c4a128b920274200b0e620d75993519c` |
+| 5 | Banlis (بانليس) — C-03 Delivery Location Picker (RTL) | `MOBILE` | `780×1768` | `projects/198428719167064388/screens/ae4219c78107468783d2ff03c293b9fa` |
+| 6 | Banlis (بانليس) — C-05 Search & Filters (RTL) | `MOBILE` | `780×1768` | `projects/198428719167064388/screens/3afca24aee814d688f1c7f9e9b6eba87` |
+| 7 | Banlis (بانليس) — C-06 Merchant Storefront & Menu (RTL) | `MOBILE` | `780×2462` | `projects/198428719167064388/screens/b276ced03f434a1790149aa6e95dcd87` |
+| 8 | Banlis (بانليس) — C-07 Item Detail & Modifiers (RTL) | `MOBILE` | `780×1768` | `projects/198428719167064388/screens/d204433ccabb4c379a4b8deb695fd2a0` |
+| 9 | Banlis (بانليس) — C-08 Cart & Checkout (RTL) | `MOBILE` | `780×2890` | `projects/198428719167064388/screens/769cba5ce1f343868b4bed0d355098ef` |
+| 10 | Banlis (بانليس) — C-09 Live Order Tracking (RTL) | `MOBILE` | `780×1768` | `projects/198428719167064388/screens/c2b7dc1f92a1498ca304772dc9ce38fa` |
+| 11 | Banlis (بانليس) — C-10 Orders History & Reorder (RTL) | `MOBILE` | `780×2476` | `projects/198428719167064388/screens/31522e6fd35b496cbb6aa81c0ef5f876` |
+| 12 | Banlis (بانليس) — C-11 Wallet & Vouchers (RTL) | `MOBILE` | `780×1810` | `projects/198428719167064388/screens/c7972606a6d14f02b9b56e5c043441b1` |
+| 13 | Banlis (بانليس) — C-12 Profile & Settings (RTL) | `MOBILE` | `780×1768` | `projects/198428719167064388/screens/dc10a70adec74d57b51110ea4a964cea` |
+| 14 | Banlis (بانليس) — Rider R-01 Go Online & Demand Heatmap (Dark RTL) | `MOBILE` | `780×1768` | `projects/198428719167064388/screens/1a75e909bbd64d97b66330b70ac165f1` |
+| 15 | Banlis (بانليس) — Rider R-02 Incoming Job Offer (Dark RTL) | `MOBILE` | `780×1768` | `projects/198428719167064388/screens/e7444311120740489aa79b1797e858a2` |
+| 16 | Banlis (بانليس) — Rider R-03 Navigation & Pickup Confirmation (Dark RTL) | `MOBILE` | `780×1768` | `projects/198428719167064388/screens/d09686bd827a443ba81d21573f90e1f7` |
+| 17 | Banlis (بانليس) — Rider R-04 Delivery, POD & COD Collection Modal (Dark RTL) | `MOBILE` | `780×1768` | `projects/198428719167064388/screens/cab4f5dae7ac45a7b60355a3cc63491c` |
+| 18 | Banlis (بانليس) — Rider R-05 Earnings Summary & COD Cash Ledger (Dark RTL) | `MOBILE` | `780×2494` | `projects/198428719167064388/screens/f21d2bfbadec4d11ae095218eedee18e` |
+| 19 | Banlis (بانليس) — Merchant Portal M-02 Accept / Prep-Time / Reject Order Modal (RTL) | `DESKTOP` | `2560×2048` | `projects/198428719167064388/screens/0171e24c449e48d69a65496af3e3be95` |
+| 20 | Banlis (بانليس) — Merchant Portal M-03 Menu & Modifier Manager (RTL) | `DESKTOP` | `2560×2068` | `projects/198428719167064388/screens/5fc1662cabda46d986e250b9ebfba7fb` |
+| 21 | Banlis (بانليس) — Merchant Portal M-04 Store Hours, Busy Mode & Pause Toggle (RTL) | `DESKTOP` | `2560×2050` | `projects/198428719167064388/screens/89badab13754430d8a776900320b37ae` |
+| 22 | Banlis (بانليس) — Admin A-01 Live Ops Map & City Pulse (RTL) | `DESKTOP` | `2560×2048` | `projects/198428719167064388/screens/9f0cdfc1ecb64114994cf2a46cc0225e` |
+| 23 | Banlis (بانليس) — Admin A-02 Orders Monitor & Intervention Console (RTL) | `DESKTOP` | `2560×2048` | `projects/198428719167064388/screens/f2077bf549374d828f12761051618ac1` |
+| 24 | Banlis (بانليس) — Admin A-03 Merchant Onboarding & Approval Queue (RTL) | `DESKTOP` | `2560×2104` | `projects/198428719167064388/screens/77df21bdf9324b71aa49a4074e4bc4a4` |
+| 25 | Banlis (بانليس) — Admin A-04 Delivery Zones & Dynamic Fee Rules (RTL) | `DESKTOP` | `2560×2062` | `projects/198428719167064388/screens/bdd1c3b3da45463a9b548727d52443ee` |
+| 26 | Banlis (بانليس) — Admin A-05 Payouts & Financial Reconciliation (RTL) | `DESKTOP` | `2560×2048` | `projects/198428719167064388/screens/18937389df27427089299a58cd45e64c` |
