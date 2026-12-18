@@ -1,4 +1,4 @@
-import type AsyncStorage from '@react-native-async-storage/async-storage'
+import AsyncStorage from '@react-native-async-storage/async-storage'
 
 type Storage = Pick<typeof AsyncStorage, 'getItem' | 'setItem' | 'removeItem'>
 
@@ -11,8 +11,8 @@ function memoryStorage(): Storage {
   }
 }
 
-// Don't load native bindings in Node tests or during static rendering.
+// Use in-memory storage in Node tests or during static rendering.
 export const storage: Storage =
   typeof process !== 'undefined' && process.versions?.node
     ? memoryStorage()
-    : require('@react-native-async-storage/async-storage').default
+    : AsyncStorage
