@@ -1,6 +1,6 @@
 import { coordinates } from '@banlis/mobile/geo'
 import { useState, useEffect, useRef } from 'react'
-import { Modal, View, Linking } from 'react-native'
+import { ActivityIndicator, Modal, View, Linking } from 'react-native'
 import * as Camera from 'expo-image-picker'
 import {
   Shell,
@@ -15,6 +15,7 @@ import {
   point,
   Login,
   useTask,
+  useMobileSession,
   Notice,
 } from '@banlis/mobile'
 import * as api from '@banlis/api-client'
@@ -30,17 +31,19 @@ import {
 
 export default function App() {
   const task = useTask()
+  const { user } = useMobileSession('demo')
   return (
     <Shell dark task={task}>
-      <Rider task={task} />
+      {user === undefined ? <ActivityIndicator /> : user ? (
+        <Rider key={user} user={user} task={task} />
+      ) : <Login task={task} />}
     </Shell>
   )
 }
-function Rider({ task }: { task: ReturnType<typeof useTask> }) {
+function Rider({ task, user }: { user: string; task: ReturnType<typeof useTask> }) {
   const { t, direction, strings: s } = useTheme(),
     { run } = task
-  const [user, setUser] = useState(db ? '' : 'demo'),
-    [online, setOnline] = useState(false),
+  const [online, setOnline] = useState(false),
     [zone, setZone] = useState(''),
     [job, setJob] = useState<Job>(),
     [end, setEnd] = useState(0),
@@ -228,7 +231,6 @@ function Rider({ task }: { task: ReturnType<typeof useTask> }) {
     dismiss()
     setLedger(true)
   }
-  if (!user) return <Login task={task} done={setUser} />
   return (
     <>
       {!job && (
@@ -252,6 +254,16 @@ function Rider({ task }: { task: ReturnType<typeof useTask> }) {
           {online && (
             <Button disabled={cash >= cap} on={() => run(find)}>
               {t('بحث عن عروض', 'Check offers')}
+            </Button>
+          )}
+          {db && (
+            <Button disabled={task.busy} on={() => run(async () => {
+              if (!db) return
+              if (online) await toggle()
+              const { error } = await db.auth.signOut({ scope: 'local' })
+              if (error) throw error
+            })}>
+              {t('تسجيل الخروج', 'Sign out')}
             </Button>
           )}
           <Button on={() => setLedger(!ledger)}>

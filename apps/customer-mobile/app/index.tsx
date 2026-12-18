@@ -1,6 +1,6 @@
 import { coordinates } from '@banlis/mobile/geo'
 import { useState, useEffect } from 'react'
-import { View, Linking } from 'react-native'
+import { ActivityIndicator, View, Linking } from 'react-native'
 import QRCode from 'react-native-qrcode-svg'
 import {
   Shell,
@@ -12,6 +12,7 @@ import {
   Login,
   useTheme,
   useTask,
+  useMobileSession,
   db,
   gps,
   point,
@@ -41,7 +42,10 @@ import {
 import { Item } from '../Item'
 import { submit, rebuild } from '../live'
 
+import { clearAddress, readAddress, saveAddress, type Address } from '../address'
+
 type Page =
+  | 'restoring'
   | 'intro'
   | 'login'
   | 'address'
@@ -55,17 +59,21 @@ type Page =
   | 'account'
 export default function App() {
   const task = useTask()
+  const { user, generation } = useMobileSession('', clearAddress)
   return (
     <Shell task={task}>
-      <Customer task={task} />
+      {user === undefined ? <ActivityIndicator /> : (
+        <Customer key={generation} task={task} account={user} />
+      )}
     </Shell>
   )
 }
-function Customer({ task }: { task: ReturnType<typeof useTask> }) {
+function Customer({ task, account }: { account: string; task: ReturnType<typeof useTask> }) {
   const { t, ar, strings: s } = useTheme(),
     { run } = task
-  const [page, go] = useState<Page>('intro'),
-    [user, setUser] = useState(''),
+  const [page, go] = useState<Page>(account ? 'restoring' : 'intro'),
+    [demo, setDemo] = useState(''),
+    [confirmed, setConfirmed] = useState<Address>(),
     [city, setCity] = useState(0),
     [pin, setPin] = useState<api.Coordinates>()
   const [short, setShort] = useState(''),
@@ -107,6 +115,7 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
     deliveryFee: fee,
     tip: tipOk ? sarToHalalas(tip) : 0,
   })
+  const user = db ? account : demo
   const logged = !!user
   function navigate(next: Page) {
     task.setError('')
@@ -132,7 +141,38 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
     setBalance(wallet.data?.balance_sar ?? 0)
   }
   useEffect(() => {
-    if (user) void run(() => loadAccount(user))
+    if (!user) return
+    let live = true
+    void loadAccount(user).catch(() => {
+      if (live) task.setError(t('تعذر تحميل الحساب', 'Could not load account'))
+    })
+    if (!db) return
+    async function restore() {
+      if (confirmed) {
+        // Keep a guest's confirmed delivery point and cart after OTP login.
+        go(cart.length ? 'cart' : 'home')
+        await saveAddress(user, confirmed)
+        return
+      }
+      go('restoring')
+      const saved = await readAddress(user)
+      if (!live) return
+      if (!saved) return go('address')
+      setCity(saved.city)
+      setPin(saved.pin)
+      setShort(saved.short)
+      setDistrict(saved.district)
+      setStreet(saved.street)
+      setBuilding(saved.building)
+      setPostal(saved.postal)
+      await discover(saved.pin, saved.city)
+    }
+    void restore().catch(error => {
+      if (!live) return
+      if (!confirmed) go('address')
+      task.setError(error instanceof Notice ? error.message : t('تعذر تحميل العنوان', 'Address unavailable'))
+    })
+    return () => { live = false }
   }, [user])
   useEffect(() => {
     setLocation(undefined)
@@ -201,7 +241,7 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
       }
     }
   }, [rider])
-  async function discover() {
+  async function discover(pin: api.Coordinates | undefined, city: number) {
     if (!pin && db)
       throw new Notice(t('حدد موقعك أولاً', 'Set your location first'))
     if (db && pin) {
@@ -311,6 +351,7 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
         .includes(query.trim().toLowerCase()),
   )
 
+  if (page === 'restoring') return <ActivityIndicator />
   if (page === 'intro')
     return (
       <Card>
@@ -333,7 +374,8 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
       <Login
         task={task}
         done={(id) => {
-          setUser(id)
+          if (db) return
+          setDemo(id)
           go(cart.length ? 'cart' : feed.length ? 'home' : 'address')
         }}
         guest={() => go(feed.length ? 'home' : 'address')}
@@ -412,7 +454,14 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
             !street.trim() ||
             !district.trim()
           }
-          on={() => run(discover)}
+          on={() => run(async () => {
+            await discover(pin, city)
+            if (db && pin) {
+              const address = { city, pin, short, district, street, building, postal }
+              setConfirmed(address)
+              if (user) await saveAddress(user, address)
+            }
+          })}
         >
           {t('تأكيد العنوان', 'Confirm address')}
         </Button>
@@ -894,19 +943,24 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
           <Button
             on={() =>
               run(async () => {
-                if (db && user) await db.auth.signOut()
-                setUser('')
+                if (db && user) {
+                  const { error } = await db.auth.signOut({ scope: 'local' })
+                  if (error) throw error
+                  await clearAddress(user)
+                  return
+                }
+                setDemo('')
                 setHistory([])
-                  setPin(undefined)
-                  setFeed([])
-                  setShort('')
-                  setDistrict('')
-                  setStreet('')
-                  setPostal('')
-                  setBuilding('')
-                  setRatings({})
-                  setPromo('')
-                  setTip('0')
+                setPin(undefined)
+                setFeed([])
+                setShort('')
+                setDistrict('')
+                setStreet('')
+                setPostal('')
+                setBuilding('')
+                setRatings({})
+                setPromo('')
+                setTip('0')
                 setCart([])
                 setActive(undefined)
                 setBalance(db ? 0 : 120)
