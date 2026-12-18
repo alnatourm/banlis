@@ -12,6 +12,18 @@ export const cartItemSchema = z.object({
   special_instructions: z.string().nullable().optional(),
 })
 
+export function normalizeSaudiPhone(input: string) {
+  const stripped = input
+    .replace(/[\s()-]/g, '')
+    .replace(/^\+?966/, '')
+    .replace(/^0/, '')
+  return '+966' + stripped
+}
+
+export function isStagingEnv(env: string | undefined, hasClient: boolean) {
+  return !hasClient || ['staging', 'preview', 'development'].includes(env ?? '')
+}
+
 export const localeSchema = z.enum(['ar', 'en']).default('ar')
 export type Locale = z.infer<typeof localeSchema>
 export const directions = { ar: 'rtl', en: 'ltr' } as const

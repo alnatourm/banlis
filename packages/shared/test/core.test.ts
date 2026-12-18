@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   allowedTransitions, canTransition, cartItemSchema, computeRiderPayoutSar, crSchema, halalasToSar,
-  localize, orderStatusSchema, phoneSchema, roleSchema, sarToHalalas,
+  isStagingEnv, localize, normalizeSaudiPhone, orderStatusSchema, phoneSchema, roleSchema, sarToHalalas,
   shortAddressSchema, vatBreakdown, vatNumberSchema,
 } from '../src'
 
@@ -85,6 +85,20 @@ describe('Saudi formats and localization', () => {
     expect(schema.safeParse(valid).success).toBe(true)
     expect(schema.safeParse(invalid).success).toBe(false)
     expect(schema.safeParse(valid + '0').success).toBe(false)
+  })
+  it('normalizes local and prefixed Saudi mobile inputs cleanly', () => {
+    expect(normalizeSaudiPhone('500000101')).toBe('+966500000101')
+    expect(normalizeSaudiPhone('0500000101')).toBe('+966500000101')
+    expect(normalizeSaudiPhone('+966500000101')).toBe('+966500000101')
+    expect(normalizeSaudiPhone('966 50-000-0101')).toBe('+966500000101')
+  })
+  it('enables staging helpers only in demo or non-production environments', () => {
+    expect(isStagingEnv('production', true)).toBe(false)
+    expect(isStagingEnv(undefined, true)).toBe(false)
+    expect(isStagingEnv('staging', true)).toBe(true)
+    expect(isStagingEnv('preview', true)).toBe(true)
+    expect(isStagingEnv('development', true)).toBe(true)
+    expect(isStagingEnv('production', false)).toBe(true)
   })
   it('uses Arabic RTL by default with English parity', () => {
     expect(localize().direction).toBe('rtl')
