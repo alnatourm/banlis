@@ -1,0 +1,44 @@
+name: Run workspace task
+description: >-
+  Runs a package.json script across the pnpm workspace with --if-present, and
+  skips cleanly (with a notice) while the workspace or a surface is still being
+  scaffolded. Script names are passed through env vars, never interpolated into
+  shell source.
+
+inputs:
+  task:
+    description: package.json script name to run (for example typecheck, lint, test, build).
+    required: true
+  filter:
+    description: Optional pnpm filter (package name, or ./relative/path to a surface).
+    required: false
+    default: ""
+  dir:
+    description: Optional directory that must exist before a path filter is applied.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Run ${{ inputs.task }}
+      shell: bash
+      env:
+        TASK: ${{ inputs.task }}
+        FILTER: ${{ inputs.filter }}
+        DIR: ${{ inputs.dir }}
+      run: |
+        set -euo pipefail
+        if [ ! -f package.json ]; then
+          echo "::notice title=Workspace not scaffolded::No root package.json yet; '${TASK}' skipped until the Stage 3 scaffold lands."
+          exit 0
+        fi
+        if [ -n "${DIR}" ] && [ ! -d "${DIR}" ]; then
+          echo "::notice title=Surface not scaffolded::Directory '${DIR}' does not exist yet; '${TASK}' skipped."
+          exit 0
+        fi
+        if [ -n "${FILTER}" ]; then
+          pnpm --filter "${FILTER}" --if-present run "${TASK}"
+        else
+          pnpm -r --if-present run "${TASK}"
+        fi

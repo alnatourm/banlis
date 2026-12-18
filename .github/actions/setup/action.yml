@@ -1,0 +1,50 @@
+name: Setup Node.js and pnpm
+description: >-
+  Installs the pinned Node.js and pnpm versions, restores the pnpm store cache,
+  and installs workspace dependencies when a workspace scaffold exists.
+
+inputs:
+  node-version:
+    description: Node.js version to install (Expo SDKs are validated against the 22 LTS line).
+    required: false
+    default: "22"
+  pnpm-version:
+    description: pnpm version to install.
+    required: false
+    default: "10.33.0"
+
+runs:
+  using: composite
+  steps:
+    - name: Install pnpm
+      uses: pnpm/action-setup@v4
+      with:
+        version: ${{ inputs.pnpm-version }}
+        run_install: false
+
+    - name: Install Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Restore pnpm store
+      if: ${{ hashFiles('pnpm-lock.yaml') != '' }}
+      uses: actions/cache@v4
+      with:
+        path: ~/.local/share/pnpm/store
+        key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: |
+          pnpm-store-${{ runner.os }}-
+
+    - name: Install dependencies
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [ -f pnpm-lock.yaml ]; then
+          pnpm install --frozen-lockfile
+        elif [ -f package.json ]; then
+          echo "::warning title=Lockfile missing::pnpm-lock.yaml is missing; installing without a frozen lockfile. Commit the lockfile before merging."
+          pnpm install --no-frozen-lockfile
+        else
+          echo "::notice title=Workspace not scaffolded::No root package.json yet; dependency install skipped until the Stage 3 scaffold lands."
+        fi

@@ -1,0 +1,853 @@
+{
+  "schema_version": "1.0.0",
+  "description": "Synthetic non-secret Banlis Stage 3/4 webhook fixture catalog for Moyasar and HyperPay (SAR-only).",
+  "synthetic_test_signing_key": "banlis-synthetic-hmac-test-key-v1",
+  "scenarios": [
+    "authorized",
+    "captured",
+    "failed",
+    "cancelled",
+    "partially_refunded",
+    "refunded",
+    "duplicate",
+    "invalid_signature",
+    "wrong_currency",
+    "amount_mismatch"
+  ],
+  "fixtures": [
+    {
+      "id": "moyasar-authorized",
+      "provider": "moyasar",
+      "scenario": "authorized",
+      "signature_header_name": "x-moyasar-signature",
+      "signature_header_value": "sha256=1f3ca46c9a9ea3a9c191374fcb112c1db50d6997f29ae804cdfa8b3fcb8d628b",
+      "signature_base64": "HzykbJqeo6nBkTdPyxEsHbUNaZfymugEzfqLP8uNYos=",
+      "idempotency_key": "banlis-fx-moyasar-authorized-001",
+      "order_total_sar": 100,
+      "expected_currency": "SAR",
+      "expected_http_status": 200,
+      "expected_event_type": "authorized",
+      "expected_payment_status": "authorized",
+      "expected_order_status": "pending_payment",
+      "expected_idempotent": false,
+      "expected_error_code": null,
+      "payload": {
+        "id": "evt_syn_moy_01_authorized",
+        "type": "payment_authorized",
+        "created_at": "2026-12-17T19:00:00Z",
+        "data": {
+          "id": "pay_syn_moy_01",
+          "status": "authorized",
+          "amount": 10000,
+          "fee": 0,
+          "refunded": 0,
+          "currency": "SAR",
+          "description": "Banlis Order BNL-20261217-100001",
+          "source": {
+            "type": "creditcard",
+            "company": "mada",
+            "number": "411111******1111",
+            "last4": "1111",
+            "message": "APPROVED"
+          },
+          "metadata": {
+            "order_id": "00000000-0000-4000-8000-000000000101",
+            "order_number": "BNL-20261217-100001"
+          }
+        }
+      }
+    },
+    {
+      "id": "moyasar-captured",
+      "provider": "moyasar",
+      "scenario": "captured",
+      "signature_header_name": "x-moyasar-signature",
+      "signature_header_value": "sha256=3b71b5e44ae13da1a80bc7790c1bf5dd7b2dd918692d426aa9b9a353bc6f1f7a",
+      "signature_base64": "O3G15ErhPaGoC8d5DBv13Xst2RhpLUJqqbmjU7xvH3o=",
+      "idempotency_key": "banlis-fx-moyasar-captured-002",
+      "order_total_sar": 100,
+      "expected_currency": "SAR",
+      "expected_http_status": 200,
+      "expected_event_type": "captured",
+      "expected_payment_status": "captured",
+      "expected_order_status": "placed",
+      "expected_idempotent": false,
+      "expected_error_code": null,
+      "payload": {
+        "id": "evt_syn_moy_02_captured",
+        "type": "payment_paid",
+        "created_at": "2026-12-17T19:01:00Z",
+        "data": {
+          "id": "pay_syn_moy_02",
+          "status": "paid",
+          "amount": 10000,
+          "fee": 175,
+          "refunded": 0,
+          "currency": "SAR",
+          "description": "Banlis Order BNL-20261217-100002",
+          "source": {
+            "type": "creditcard",
+            "company": "mada",
+            "number": "411111******1111",
+            "last4": "1111",
+            "message": "APPROVED"
+          },
+          "metadata": {
+            "order_id": "00000000-0000-4000-8000-000000000102",
+            "order_number": "BNL-20261217-100002"
+          }
+        }
+      }
+    },
+    {
+      "id": "moyasar-failed",
+      "provider": "moyasar",
+      "scenario": "failed",
+      "signature_header_name": "x-moyasar-signature",
+      "signature_header_value": "sha256=9c8c44f1533550abd1f4060b7b3d98212724a65f272451c4711973b11bb73970",
+      "signature_base64": "nIxE8VM1UKvR9AYLez2YISckpl8nJFHEcRlzsRu3OXA=",
+      "idempotency_key": "banlis-fx-moyasar-failed-003",
+      "order_total_sar": 100,
+      "expected_currency": "SAR",
+      "expected_http_status": 200,
+      "expected_event_type": "failed",
+      "expected_payment_status": "failed",
+      "expected_order_status": "pending_payment",
+      "expected_idempotent": false,
+      "expected_error_code": null,
+      "payload": {
+        "id": "evt_syn_moy_03_failed",
+        "type": "payment_failed",
+        "created_at": "2026-12-17T19:02:00Z",
+        "data": {
+          "id": "pay_syn_moy_03",
+          "status": "failed",
+          "amount": 10000,
+          "fee": 0,
+          "refunded": 0,
+          "currency": "SAR",
+          "description": "Banlis Order BNL-20261217-100003",
+          "source": {
+            "type": "creditcard",
+            "company": "visa",
+            "number": "424242******4242",
+            "last4": "4242",
+            "message": "INSUFFICIENT_FUNDS"
+          },
+          "metadata": {
+            "order_id": "00000000-0000-4000-8000-000000000103",
+            "order_number": "BNL-20261217-100003"
+          }
+        }
+      }
+    },
+    {
+      "id": "moyasar-cancelled",
+      "provider": "moyasar",
+      "scenario": "cancelled",
+      "signature_header_name": "x-moyasar-signature",
+      "signature_header_value": "sha256=36ea1557802b0db08cd5ca965c379c79fcc63d76add405b3cbb0d589627d408c",
+      "signature_base64": "NuoVV4ArDbCM1cqWXDecefzGPXat1AWzy7DViWJ9QIw=",
+      "idempotency_key": "banlis-fx-moyasar-cancelled-004",
+      "order_total_sar": 100,
+      "expected_currency": "SAR",
+      "expected_http_status": 200,
+      "expected_event_type": "cancelled",
+      "expected_payment_status": "cancelled",
+      "expected_order_status": "cancelled",
+      "expected_idempotent": false,
+      "expected_error_code": null,
+      "payload": {
+        "id": "evt_syn_moy_04_cancelled",
+        "type": "payment_voided",
+        "created_at": "2026-12-17T19:03:00Z",
+        "data": {
+          "id": "pay_syn_moy_04",
+          "status": "voided",
+          "amount": 10000,
+          "fee": 0,
+          "refunded": 0,
+          "currency": "SAR",
+          "description": "Banlis Order BNL-20261217-100004",
+          "source": {
+            "type": "creditcard",
+            "company": "mada",
+            "number": "411111******1111",
+            "last4": "1111",
+            "message": "VOIDED_BY_MERCHANT"
+          },
+          "metadata": {
+            "order_id": "00000000-0000-4000-8000-000000000104",
+            "order_number": "BNL-20261217-100004"
+          }
+        }
+      }
+    },
+    {
+      "id": "moyasar-partially_refunded",
+      "provider": "moyasar",
+      "scenario": "partially_refunded",
+      "signature_header_name": "x-moyasar-signature",
+      "signature_header_value": "sha256=478a187c1c4dba78026263f4d40b0dc1bd660aa2b9b7e076b20694e7b6c121a9",
+      "signature_base64": "R4oYfBxNungCYmP01AsNwb1mCqK5t+B2sgaU57bBIak=",
+      "idempotency_key": "banlis-fx-moyasar-partial-refund-005",
+      "order_total_sar": 100,
+      "expected_currency": "SAR",
+      "expected_http_status": 200,
+      "expected_event_type": "partially_refunded",
+      "expected_payment_status": "partially_refunded",
+      "expected_order_status": "delivered",
+      "expected_idempotent": false,
+      "expected_error_code": null,
+      "payload": {
+        "id": "evt_syn_moy_05_partial_refund",
+        "type": "payment_refunded",
+        "created_at": "2026-12-17T19:04:00Z",
+        "data": {
+          "id": "pay_syn_moy_05",
+          "status": "refunded",
+          "amount": 10000,
+          "fee": 175,
+          "refunded": 2500,
+          "currency": "SAR",
+          "refund_reason": "Missing side item refund",
+          "description": "Banlis Order BNL-20261217-100005",
+          "source": {
+            "type": "creditcard",
+            "company": "mada",
+            "number": "411111******1111",
+            "last4": "1111",
+            "message": "REFUNDED"
+          },
+          "metadata": {
+            "order_id": "00000000-0000-4000-8000-000000000105",
+            "order_number": "BNL-20261217-100005"
+          }
+        }
+      }
+    },
+    {
+      "id": "moyasar-refunded",
+      "provider": "moyasar",
+      "scenario": "refunded",
+      "signature_header_name": "x-moyasar-signature",
+      "signature_header_value": "sha256=91a9c39388321df06e6c10c1a3c5cba3f2af2c8edf4e7f32eabcf3e8ddbeebc4",
+      "signature_base64": "kanDk4gyHfBubBDBo8XLo/KvLI7fTn8y6rzz6N2+68Q=",
+      "idempotency_key": "banlis-fx-moyasar-refunded-006",
+      "order_total_sar": 100,
+      "expected_currency": "SAR",
+      "expected_http_status": 200,
+      "expected_event_type": "refunded",
+      "expected_payment_status": "refunded",
+      "expected_order_status": "refunded",
+      "expected_idempotent": false,
+      "expected_error_code": null,
+      "payload": {
+        "id": "evt_syn_moy_06_refunded",
+        "type": "payment_refunded",
+        "created_at": "2026-12-17T19:05:00Z",
+        "data": {
+          "id": "pay_syn_moy_06",
+          "status": "refunded",
+          "amount": 10000,
+          "fee": 175,
+          "refunded": 10000,
+          "currency": "SAR",
+          "refund_reason": "Full order refund after cancellation",
+          "description": "Banlis Order BNL-20261217-100006",
+          "source": {
+            "type": "creditcard",
+            "company": "mada",
+            "number": "411111******1111",
+            "last4": "1111",
+            "message": "REFUNDED"
+          },
+          "metadata": {
+            "order_id": "00000000-0000-4000-8000-000000000106",
+            "order_number": "BNL-20261217-100006"
+          }
+        }
+      }
+    },
+    {
+      "id": "moyasar-duplicate",
+      "provider": "moyasar",
+      "scenario": "duplicate",
+      "signature_header_name": "x-moyasar-signature",
+      "signature_header_value": "sha256=3b71b5e44ae13da1a80bc7790c1bf5dd7b2dd918692d426aa9b9a353bc6f1f7a",
+      "signature_base64": "O3G15ErhPaGoC8d5DBv13Xst2RhpLUJqqbmjU7xvH3o=",
+      "idempotency_key": "banlis-fx-moyasar-captured-002",
+      "order_total_sar": 100,
+      "expected_currency": "SAR",
+      "expected_http_status": 200,
+      "expected_event_type": "captured",
+      "expected_payment_status": "captured",
+      "expected_order_status": "placed",
+      "expected_idempotent": true,
+      "expected_error_code": null,
+      "payload": {
+        "id": "evt_syn_moy_02_captured",
+        "type": "payment_paid",
+        "created_at": "2026-12-17T19:01:00Z",
+        "data": {
+          "id": "pay_syn_moy_02",
+          "status": "paid",
+          "amount": 10000,
+          "fee": 175,
+          "refunded": 0,
+          "currency": "SAR",
+          "description": "Banlis Order BNL-20261217-100002",
+          "source": {
+            "type": "creditcard",
+            "company": "mada",
+            "number": "411111******1111",
+            "last4": "1111",
+            "message": "APPROVED"
+          },
+          "metadata": {
+            "order_id": "00000000-0000-4000-8000-000000000102",
+            "order_number": "BNL-20261217-100002"
+          }
+        }
+      }
+    },
+    {
+      "id": "moyasar-invalid_signature",
+      "provider": "moyasar",
+      "scenario": "invalid_signature",
+      "signature_header_name": "x-moyasar-signature",
+      "signature_header_value": "sha256=0000000000000000000000000000000000000000000000000000000000000000",
+      "signature_base64": null,
+      "idempotency_key": "banlis-fx-moyasar-invalid-sig-008",
+      "order_total_sar": 100,
+      "expected_currency": "SAR",
+      "expected_http_status": 401,
+      "expected_event_type": "captured",
+      "expected_payment_status": null,
+      "expected_order_status": null,
+      "expected_idempotent": false,
+      "expected_error_code": "INVALID_SIGNATURE",
+      "payload": {
+        "id": "evt_syn_moy_08_invalid_sig",
+        "type": "payment_paid",
+        "created_at": "2026-12-17T19:07:00Z",
+        "data": {
+          "id": "pay_syn_moy_08",
+          "status": "paid",
+          "amount": 10000,
+          "fee": 175,
+          "refunded": 0,
+          "currency": "SAR",
+          "description": "Banlis Order BNL-20261217-100008",
+          "source": {
+            "type": "creditcard",
+            "company": "mada",
+            "number": "411111******1111",
+            "last4": "1111",
+            "message": "APPROVED"
+          },
+          "metadata": {
+            "order_id": "00000000-0000-4000-8000-000000000108",
+            "order_number": "BNL-20261217-100008"
+          }
+        }
+      }
+    },
+    {
+      "id": "moyasar-wrong_currency",
+      "provider": "moyasar",
+      "scenario": "wrong_currency",
+      "signature_header_name": "x-moyasar-signature",
+      "signature_header_value": "sha256=0525b0bc61aab84aeab2ffcd461191c0d3d5317eb9985fcacda01359d853a3c0",
+      "signature_base64": "BSWwvGGquErqsv/NRhGRwNPVMX65mF/KzaATWdhTo8A=",
+      "idempotency_key": "banlis-fx-moyasar-wrong-currency-009",
+      "order_total_sar": 100,
+      "expected_currency": "USD",
+      "expected_http_status": 422,
+      "expected_event_type": "captured",
+      "expected_payment_status": null,
+      "expected_order_status": null,
+      "expected_idempotent": false,
+      "expected_error_code": "UNSUPPORTED_CURRENCY",
+      "payload": {
+        "id": "evt_syn_moy_09_wrong_currency",
+        "type": "payment_paid",
+        "created_at": "2026-12-17T19:08:00Z",
+        "data": {
+          "id": "pay_syn_moy_09",
+          "status": "paid",
+          "amount": 10000,
+          "fee": 175,
+          "refunded": 0,
+          "currency": "USD",
+          "description": "Banlis Order BNL-20261217-100009",
+          "source": {
+            "type": "creditcard",
+            "company": "visa",
+            "number": "424242******4242",
+            "last4": "4242",
+            "message": "APPROVED"
+          },
+          "metadata": {
+            "order_id": "00000000-0000-4000-8000-000000000109",
+            "order_number": "BNL-20261217-100009"
+          }
+        }
+      }
+    },
+    {
+      "id": "moyasar-amount_mismatch",
+      "provider": "moyasar",
+      "scenario": "amount_mismatch",
+      "signature_header_name": "x-moyasar-signature",
+      "signature_header_value": "sha256=210fb1f3d2ccdf38d3d36fc428f56e863d2a4098d7dcc79e53c25f0825a20bde",
+      "signature_base64": "IQ+x89LM3zjT02/EKPVuhj0qQJjX3MeeU8JfCCWiC94=",
+      "idempotency_key": "banlis-fx-moyasar-amount-mismatch-010",
+      "order_total_sar": 100,
+      "expected_currency": "SAR",
+      "expected_http_status": 422,
+      "expected_event_type": "captured",
+      "expected_payment_status": null,
+      "expected_order_status": null,
+      "expected_idempotent": false,
+      "expected_error_code": "AMOUNT_MISMATCH",
+      "payload": {
+        "id": "evt_syn_moy_10_amount_mismatch",
+        "type": "payment_paid",
+        "created_at": "2026-12-17T19:09:00Z",
+        "data": {
+          "id": "pay_syn_moy_10",
+          "status": "paid",
+          "amount": 12500,
+          "fee": 175,
+          "refunded": 0,
+          "currency": "SAR",
+          "description": "Banlis Order BNL-20261217-100010",
+          "source": {
+            "type": "creditcard",
+            "company": "mada",
+            "number": "411111******1111",
+            "last4": "1111",
+            "message": "APPROVED"
+          },
+          "metadata": {
+            "order_id": "00000000-0000-4000-8000-000000000110",
+            "order_number": "BNL-20261217-100010"
+          }
+        }
+      }
+    },
+    {
+      "id": "hyperpay-authorized",
+      "provider": "hyperpay",
+      "scenario": "authorized",
+      "signature_header_name": "x-hyperpay-signature",
+      "signature_header_value": "sha256=3026fc0a204f161dac087b7ea5c31e5478c9ac98a3a1f48f37cf143408b33947",
+      "signature_base64": "MCb8CiBPFh2sCHt+pcMeVHjJrJijofSPN88UNAizOUc=",
+      "idempotency_key": "banlis-fx-hyperpay-authorized-001",
+      "order_total_sar": 100,
+      "expected_currency": "SAR",
+      "expected_http_status": 200,
+      "expected_event_type": "authorized",
+      "expected_payment_status": "authorized",
+      "expected_order_status": "pending_payment",
+      "expected_idempotent": false,
+      "expected_error_code": null,
+      "payload": {
+        "id": "evt_syn_hp_01_authorized",
+        "type": "PAYMENT",
+        "payload": {
+          "id": "hp_syn_tx_01",
+          "paymentType": "PA",
+          "paymentBrand": "MADA",
+          "amount": "100.00",
+          "currency": "SAR",
+          "merchantTransactionId": "BNL-20261217-200001",
+          "result": {
+            "code": "000.100.110",
+            "description": "Request successfully processed in Merchant in Integrator Test Mode"
+          },
+          "card": {
+            "bin": "411111",
+            "last4Digits": "1111"
+          },
+          "customParameters": {
+            "order_id": "00000000-0000-4000-8000-000000000201",
+            "order_number": "BNL-20261217-200001"
+          }
+        }
+      }
+    },
+    {
+      "id": "hyperpay-captured",
+      "provider": "hyperpay",
+      "scenario": "captured",
+      "signature_header_name": "x-hyperpay-signature",
+      "signature_header_value": "sha256=150b40c8734ddf82a838dcd1ca01d806b96af6bd623258a2d1a5e51fb25e5ad4",
+      "signature_base64": "FQtAyHNN34KoONzRygHYBrlq9r1iMlii0aXlH7JeWtQ=",
+      "idempotency_key": "banlis-fx-hyperpay-captured-002",
+      "order_total_sar": 100,
+      "expected_currency": "SAR",
+      "expected_http_status": 200,
+      "expected_event_type": "captured",
+      "expected_payment_status": "captured",
+      "expected_order_status": "placed",
+      "expected_idempotent": false,
+      "expected_error_code": null,
+      "payload": {
+        "id": "evt_syn_hp_02_captured",
+        "type": "PAYMENT",
+        "payload": {
+          "id": "hp_syn_tx_02",
+          "paymentType": "DB",
+          "paymentBrand": "MADA",
+          "amount": "100.00",
+          "currency": "SAR",
+          "merchantTransactionId": "BNL-20261217-200002",
+          "result": {
+            "code": "000.100.110",
+            "description": "Request successfully processed in Merchant in Integrator Test Mode"
+          },
+          "card": {
+            "bin": "411111",
+            "last4Digits": "1111"
+          },
+          "customParameters": {
+            "order_id": "00000000-0000-4000-8000-000000000202",
+            "order_number": "BNL-20261217-200002"
+          }
+        }
+      }
+    },
+    {
+      "id": "hyperpay-failed",
+      "provider": "hyperpay",
+      "scenario": "failed",
+      "signature_header_name": "x-hyperpay-signature",
+      "signature_header_value": "sha256=a63f8054d5e720a02a5dc42e3f4c4030dc716bf67f0b838233941692b36c5629",
+      "signature_base64": "pj+AVNXnIKAqXcQuP0xAMNxxa/Z/C4OCM5QWkrNsVik=",
+      "idempotency_key": "banlis-fx-hyperpay-failed-003",
+      "order_total_sar": 100,
+      "expected_currency": "SAR",
+      "expected_http_status": 200,
+      "expected_event_type": "failed",
+      "expected_payment_status": "failed",
+      "expected_order_status": "pending_payment",
+      "expected_idempotent": false,
+      "expected_error_code": null,
+      "payload": {
+        "id": "evt_syn_hp_03_failed",
+        "type": "PAYMENT",
+        "payload": {
+          "id": "hp_syn_tx_03",
+          "paymentType": "DB",
+          "paymentBrand": "VISA",
+          "amount": "100.00",
+          "currency": "SAR",
+          "merchantTransactionId": "BNL-20261217-200003",
+          "result": {
+            "code": "800.100.151",
+            "description": "Invalid card or declined"
+          },
+          "card": {
+            "bin": "424242",
+            "last4Digits": "4242"
+          },
+          "customParameters": {
+            "order_id": "00000000-0000-4000-8000-000000000203",
+            "order_number": "BNL-20261217-200003"
+          }
+        }
+      }
+    },
+    {
+      "id": "hyperpay-cancelled",
+      "provider": "hyperpay",
+      "scenario": "cancelled",
+      "signature_header_name": "x-hyperpay-signature",
+      "signature_header_value": "sha256=b26161b9721ff15fd009b710aea3ea58e227db69dbd0d868732dff4143f87cf4",
+      "signature_base64": "smFhuXIf8V/QCbcQrqPqWOIn22nb0Nhocy3/QUP4fPQ=",
+      "idempotency_key": "banlis-fx-hyperpay-cancelled-004",
+      "order_total_sar": 100,
+      "expected_currency": "SAR",
+      "expected_http_status": 200,
+      "expected_event_type": "cancelled",
+      "expected_payment_status": "cancelled",
+      "expected_order_status": "cancelled",
+      "expected_idempotent": false,
+      "expected_error_code": null,
+      "payload": {
+        "id": "evt_syn_hp_04_cancelled",
+        "type": "PAYMENT",
+        "payload": {
+          "id": "hp_syn_tx_04",
+          "paymentType": "RV",
+          "paymentBrand": "MADA",
+          "amount": "100.00",
+          "currency": "SAR",
+          "merchantTransactionId": "BNL-20261217-200004",
+          "result": {
+            "code": "000.100.110",
+            "description": "Reversal processed"
+          },
+          "card": {
+            "bin": "411111",
+            "last4Digits": "1111"
+          },
+          "customParameters": {
+            "order_id": "00000000-0000-4000-8000-000000000204",
+            "order_number": "BNL-20261217-200004"
+          }
+        }
+      }
+    },
+    {
+      "id": "hyperpay-partially_refunded",
+      "provider": "hyperpay",
+      "scenario": "partially_refunded",
+      "signature_header_name": "x-hyperpay-signature",
+      "signature_header_value": "sha256=0eaccffad6310432ddf6970d716051088106fba997ad152beebd39bf99953b70",
+      "signature_base64": "DqzP+tYxBDLd9pcNcWBRCIEG+6mXrRUr7r05v5mVO3A=",
+      "idempotency_key": "banlis-fx-hyperpay-partial-refund-005",
+      "order_total_sar": 100,
+      "expected_currency": "SAR",
+      "expected_http_status": 200,
+      "expected_event_type": "partially_refunded",
+      "expected_payment_status": "partially_refunded",
+      "expected_order_status": "delivered",
+      "expected_idempotent": false,
+      "expected_error_code": null,
+      "payload": {
+        "id": "evt_syn_hp_05_partial_refund",
+        "type": "PAYMENT",
+        "payload": {
+          "id": "hp_syn_tx_05",
+          "paymentType": "RF",
+          "paymentBrand": "MADA",
+          "amount": "100.00",
+          "refundedAmount": "25.00",
+          "currency": "SAR",
+          "merchantTransactionId": "BNL-20261217-200005",
+          "result": {
+            "code": "000.100.110",
+            "description": "Partial refund processed"
+          },
+          "card": {
+            "bin": "411111",
+            "last4Digits": "1111"
+          },
+          "customParameters": {
+            "order_id": "00000000-0000-4000-8000-000000000205",
+            "order_number": "BNL-20261217-200005"
+          }
+        }
+      }
+    },
+    {
+      "id": "hyperpay-refunded",
+      "provider": "hyperpay",
+      "scenario": "refunded",
+      "signature_header_name": "x-hyperpay-signature",
+      "signature_header_value": "sha256=ea0454e12d9fc25c92d59a08d45f8327040a8a0c35cb801a6f3397ecaa1e9dca",
+      "signature_base64": "6gRU4S2fwlyS1ZoI1F+DJwQKigw1y4AabzOX7Koenco=",
+      "idempotency_key": "banlis-fx-hyperpay-refunded-006",
+      "order_total_sar": 100,
+      "expected_currency": "SAR",
+      "expected_http_status": 200,
+      "expected_event_type": "refunded",
+      "expected_payment_status": "refunded",
+      "expected_order_status": "refunded",
+      "expected_idempotent": false,
+      "expected_error_code": null,
+      "payload": {
+        "id": "evt_syn_hp_06_refunded",
+        "type": "PAYMENT",
+        "payload": {
+          "id": "hp_syn_tx_06",
+          "paymentType": "RF",
+          "paymentBrand": "MADA",
+          "amount": "100.00",
+          "refundedAmount": "100.00",
+          "currency": "SAR",
+          "merchantTransactionId": "BNL-20261217-200006",
+          "result": {
+            "code": "000.100.110",
+            "description": "Full refund processed"
+          },
+          "card": {
+            "bin": "411111",
+            "last4Digits": "1111"
+          },
+          "customParameters": {
+            "order_id": "00000000-0000-4000-8000-000000000206",
+            "order_number": "BNL-20261217-200006"
+          }
+        }
+      }
+    },
+    {
+      "id": "hyperpay-duplicate",
+      "provider": "hyperpay",
+      "scenario": "duplicate",
+      "signature_header_name": "x-hyperpay-signature",
+      "signature_header_value": "sha256=150b40c8734ddf82a838dcd1ca01d806b96af6bd623258a2d1a5e51fb25e5ad4",
+      "signature_base64": "FQtAyHNN34KoONzRygHYBrlq9r1iMlii0aXlH7JeWtQ=",
+      "idempotency_key": "banlis-fx-hyperpay-captured-002",
+      "order_total_sar": 100,
+      "expected_currency": "SAR",
+      "expected_http_status": 200,
+      "expected_event_type": "captured",
+      "expected_payment_status": "captured",
+      "expected_order_status": "placed",
+      "expected_idempotent": true,
+      "expected_error_code": null,
+      "payload": {
+        "id": "evt_syn_hp_02_captured",
+        "type": "PAYMENT",
+        "payload": {
+          "id": "hp_syn_tx_02",
+          "paymentType": "DB",
+          "paymentBrand": "MADA",
+          "amount": "100.00",
+          "currency": "SAR",
+          "merchantTransactionId": "BNL-20261217-200002",
+          "result": {
+            "code": "000.100.110",
+            "description": "Request successfully processed in Merchant in Integrator Test Mode"
+          },
+          "card": {
+            "bin": "411111",
+            "last4Digits": "1111"
+          },
+          "customParameters": {
+            "order_id": "00000000-0000-4000-8000-000000000202",
+            "order_number": "BNL-20261217-200002"
+          }
+        }
+      }
+    },
+    {
+      "id": "hyperpay-invalid_signature",
+      "provider": "hyperpay",
+      "scenario": "invalid_signature",
+      "signature_header_name": "x-hyperpay-signature",
+      "signature_header_value": "sha256=ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "signature_base64": null,
+      "idempotency_key": "banlis-fx-hyperpay-invalid-sig-008",
+      "order_total_sar": 100,
+      "expected_currency": "SAR",
+      "expected_http_status": 401,
+      "expected_event_type": "captured",
+      "expected_payment_status": null,
+      "expected_order_status": null,
+      "expected_idempotent": false,
+      "expected_error_code": "INVALID_SIGNATURE",
+      "payload": {
+        "id": "evt_syn_hp_08_invalid_sig",
+        "type": "PAYMENT",
+        "payload": {
+          "id": "hp_syn_tx_08",
+          "paymentType": "DB",
+          "paymentBrand": "MADA",
+          "amount": "100.00",
+          "currency": "SAR",
+          "merchantTransactionId": "BNL-20261217-200008",
+          "result": {
+            "code": "000.100.110",
+            "description": "Request successfully processed in Merchant in Integrator Test Mode"
+          },
+          "card": {
+            "bin": "411111",
+            "last4Digits": "1111"
+          },
+          "customParameters": {
+            "order_id": "00000000-0000-4000-8000-000000000208",
+            "order_number": "BNL-20261217-200008"
+          }
+        }
+      }
+    },
+    {
+      "id": "hyperpay-wrong_currency",
+      "provider": "hyperpay",
+      "scenario": "wrong_currency",
+      "signature_header_name": "x-hyperpay-signature",
+      "signature_header_value": "sha256=577e87f77c4be70d87c4039b2969c473ddfb98565871a736cc406b540b8c2ef3",
+      "signature_base64": "V36H93xL5w2HxAObKWnEc937mFZYcac2zEBrVAuMLvM=",
+      "idempotency_key": "banlis-fx-hyperpay-wrong-currency-009",
+      "order_total_sar": 100,
+      "expected_currency": "USD",
+      "expected_http_status": 422,
+      "expected_event_type": "captured",
+      "expected_payment_status": null,
+      "expected_order_status": null,
+      "expected_idempotent": false,
+      "expected_error_code": "UNSUPPORTED_CURRENCY",
+      "payload": {
+        "id": "evt_syn_hp_09_wrong_currency",
+        "type": "PAYMENT",
+        "payload": {
+          "id": "hp_syn_tx_09",
+          "paymentType": "DB",
+          "paymentBrand": "VISA",
+          "amount": "100.00",
+          "currency": "USD",
+          "merchantTransactionId": "BNL-20261217-200009",
+          "result": {
+            "code": "000.100.110",
+            "description": "Request successfully processed in Merchant in Integrator Test Mode"
+          },
+          "card": {
+            "bin": "424242",
+            "last4Digits": "4242"
+          },
+          "customParameters": {
+            "order_id": "00000000-0000-4000-8000-000000000209",
+            "order_number": "BNL-20261217-200009"
+          }
+        }
+      }
+    },
+    {
+      "id": "hyperpay-amount_mismatch",
+      "provider": "hyperpay",
+      "scenario": "amount_mismatch",
+      "signature_header_name": "x-hyperpay-signature",
+      "signature_header_value": "sha256=0e63fda1843f92c5496fc955ea06e1fd342b82a51977f09b7cfe7ed1f2e83fec",
+      "signature_base64": "DmP9oYQ/ksVJb8lV6gbh/TQrgqUZd/CbfP5+0fLoP+w=",
+      "idempotency_key": "banlis-fx-hyperpay-amount-mismatch-010",
+      "order_total_sar": 100,
+      "expected_currency": "SAR",
+      "expected_http_status": 422,
+      "expected_event_type": "captured",
+      "expected_payment_status": null,
+      "expected_order_status": null,
+      "expected_idempotent": false,
+      "expected_error_code": "AMOUNT_MISMATCH",
+      "payload": {
+        "id": "evt_syn_hp_10_amount_mismatch",
+        "type": "PAYMENT",
+        "payload": {
+          "id": "hp_syn_tx_10",
+          "paymentType": "DB",
+          "paymentBrand": "MADA",
+          "amount": "125.00",
+          "currency": "SAR",
+          "merchantTransactionId": "BNL-20261217-200010",
+          "result": {
+            "code": "000.100.110",
+            "description": "Request successfully processed in Merchant in Integrator Test Mode"
+          },
+          "card": {
+            "bin": "411111",
+            "last4Digits": "1111"
+          },
+          "customParameters": {
+            "order_id": "00000000-0000-4000-8000-000000000210",
+            "order_number": "BNL-20261217-200010"
+          }
+        }
+      }
+    }
+  ]
+}
