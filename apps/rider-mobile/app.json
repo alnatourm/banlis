@@ -16,10 +16,21 @@
       "bundleIdentifier": "sa.banlis.rider"
     },
     "android": {
-      "package": "sa.banlis.rider"
+      "package": "sa.banlis.rider",
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
     },
     "web": {
       "bundler": "metro"
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "97c99461-4152-4c85-b8fb-817dd5959a6c"
+      }
+    },
+    "owner": "natour8s-team"
   }
 }
