@@ -1,0 +1,24 @@
+{
+  "name": "@banlis/ui",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./console": "./console.tsx",
+    "./portal": "./src/portal.ts",
+    "./portal.css": "./src/portal.css"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@banlis/api-client": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": ">=19"
+  },
+  "devDependencies": {
+    "@types/react": "^19"
+  }
+}
