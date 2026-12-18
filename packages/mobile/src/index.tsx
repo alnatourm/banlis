@@ -6,6 +6,8 @@ import {
   type ReactNode,
 } from 'react'
 import {
+  AppState,
+  Platform,
   Image,
   type ViewStyle,
   type TextStyle,
@@ -23,6 +25,8 @@ import { createBanlisClient } from '@banlis/api-client'
 import { banlisTheme, darkColors } from '@banlis/ui'
 import { localize, type Locale } from '@banlis/shared'
 
+import { storage } from './storage'
+
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL
 const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY
 if (Boolean(url) !== Boolean(key))
@@ -30,9 +34,68 @@ if (Boolean(url) !== Boolean(key))
 export const db =
   url && key
     ? createBanlisClient(url, key, {
-        auth: { persistSession: false, detectSessionInUrl: false },
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: false,
+          storage,
+        },
       })
     : null
+export function useMobileSession(
+  demoUser = '',
+  onLogout?: (id: string) => Promise<void>,
+) {
+  const [session, setSession] = useState({
+    user: db ? undefined : demoUser,
+    generation: 0,
+  })
+  useEffect(() => {
+    if (!db) return
+    const { auth } = db
+    let mounted = true
+    let current: string | undefined
+    function update(user: string) {
+      if (!mounted || current === user) return
+      const previous = current
+      current = user
+      if (previous && onLogout) void onLogout(previous).catch(() => {})
+      // Reset private component state on logout or a direct account switch.
+      setSession((old) => ({
+        user,
+        generation: old.generation + (previous ? 1 : 0),
+      }))
+    }
+    const {
+      data: { subscription },
+    } = auth.onAuthStateChange((_, session) => {
+      update(session?.user.id ?? '')
+    })
+    // A newer auth event takes precedence over a delayed initial read.
+    void auth.getSession().then(
+      ({ data }) => {
+        if (current === undefined) update(data.session?.user.id ?? '')
+      },
+      () => {
+        if (current === undefined) update('')
+      },
+    )
+    const listener =
+      Platform.OS !== 'web'
+        ? AppState.addEventListener('change', (state) => {
+            if (state === 'active') void auth.startAutoRefresh()
+            else void auth.stopAutoRefresh()
+          })
+        : undefined
+    return () => {
+      mounted = false
+      subscription.unsubscribe()
+      listener?.remove()
+    }
+  }, [onLogout])
+  return session
+}
+
 export async function gps() {
   if (!(await Location.requestForegroundPermissionsAsync()).granted)
     throw Error()
@@ -640,7 +703,7 @@ export function Login({
   guest,
   task,
 }: {
-  done: (id: string) => void
+  done?: (id: string) => void
   guest?: () => void
   task: ReturnType<typeof useTask>
 }) {
@@ -697,7 +760,7 @@ export function Login({
             primary
             on={() =>
               task.run(async () => {
-                if (!db) return done('demo')
+                if (!db) return done?.('demo')
                 const { data, error } = await db.auth.verifyOtp({
                   phone: number,
                   token: code,
@@ -705,7 +768,7 @@ export function Login({
                 })
                 if (error || !data.user)
                   throw new Notice(t('رمز غير صالح', 'Invalid code'))
-                done(data.user.id)
+                done?.(data.user.id)
               })
             }
           >
@@ -725,7 +788,7 @@ export function Login({
         </>
       )}
       {!db && (
-        <Button on={() => done('demo')}>
+        <Button on={() => done?.('demo')}>
           {t('بدء التجربة بدون رسالة', 'Try demo without SMS')}
         </Button>
       )}

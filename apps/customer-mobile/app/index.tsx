@@ -1,6 +1,6 @@
 import { coordinates } from '@banlis/mobile/geo'
 import { useState, useEffect, useRef } from 'react'
-import { Pressable, View, Linking } from 'react-native'
+import { ActivityIndicator, Pressable, View, Linking } from 'react-native'
 import QRCode from 'react-native-qrcode-svg'
 import {
   Shell,
@@ -17,6 +17,7 @@ import {
   Login,
   useTheme,
   useTask,
+  useMobileSession,
   db,
   gps,
   point,
@@ -49,7 +50,15 @@ import { Categories, Chips, Merchant, SearchBar } from '../Discovery'
 import { Item, Stepper } from '../Item'
 import { submit, rebuild } from '../live'
 
+import {
+  clearAddress,
+  readAddress,
+  saveAddress,
+  type Address,
+} from '../address'
+
 type Page =
+  | 'restoring'
   | 'intro'
   | 'login'
   | 'address'
@@ -63,22 +72,35 @@ type Page =
   | 'account'
 export default function App() {
   const task = useTask()
+  const { user, generation } = useMobileSession('', clearAddress)
   return (
     <MobileTheme>
-      <Customer task={task} />
+      {user === undefined ? (
+        <Shell task={task}>
+          <ActivityIndicator />
+        </Shell>
+      ) : (
+        <Customer key={generation} task={task} account={user} />
+      )}
     </MobileTheme>
   )
 }
-function Customer({ task }: { task: ReturnType<typeof useTask> }) {
+function Customer({
+  task,
+  account,
+}: {
+  account: string
+  task: ReturnType<typeof useTask>
+}) {
   const c = useTheme(),
     { t, ar, strings: s } = c,
     { run } = task
-  const [page, go] = useState<Page>('intro'),
+  const [page, go] = useState<Page>(account ? 'restoring' : 'intro'),
     [returnPage, setReturnPage] = useState<Page>('home'),
     [storeOrigin, setStoreOrigin] = useState<Page>('home'),
     [selectedCategory, setSelectedCategory] = useState(''),
     [voucher, setVoucher] = useState(''),
-    [user, setUser] = useState(''),
+    [demo, setDemo] = useState(''),
     [city, setCity] = useState(0),
     [pin, setPin] = useState<api.Coordinates>()
   const [short, setShort] = useState(''),
@@ -120,7 +142,10 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
     deliveryFee: fee,
     tip: tipOk ? sarToHalalas(tip) : 0,
   })
+  const user = db ? account : demo
   const logged = !!user
+  const address = { city, pin, short, building, postal, district, street }
+  const confirmed = useRef<typeof address | null>(null)
   function navigate(next: Page) {
     task.setError('')
     go(next)
@@ -145,7 +170,46 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
     setBalance(wallet.data?.balance_sar ?? 0)
   }
   useEffect(() => {
-    if (user) void run(() => loadAccount(user))
+    if (!user) return
+    let live = true
+    void loadAccount(user).catch(() => {
+      if (live) task.setError(t('تعذر تحميل الحساب', 'Could not load account'))
+    })
+    if (!db) return
+    async function restore() {
+      const guest = confirmed.current
+      if (guest?.pin) {
+        // Keep a guest's confirmed delivery point and cart after OTP login.
+        go(cart.length ? 'cart' : 'home')
+        await saveAddress(user, { ...guest, pin: guest.pin })
+        return
+      }
+      go('restoring')
+      const saved = await readAddress(user)
+      if (!live) return
+      if (!saved) return go('address')
+      setCity(saved.city)
+      setPin(saved.pin)
+      setShort(saved.short)
+      setDistrict(saved.district)
+      setStreet(saved.street)
+      setBuilding(saved.building)
+      setPostal(saved.postal)
+      await discover(saved.pin, saved.city)
+      if (live) confirmed.current = saved
+    }
+    void restore().catch((error) => {
+      if (!live) return
+      if (!confirmed.current) go('address')
+      task.setError(
+        error instanceof Notice
+          ? error.message
+          : t('تعذر تحميل العنوان', 'Address unavailable'),
+      )
+    })
+    return () => {
+      live = false
+    }
   }, [user])
   useEffect(() => {
     setLocation(undefined)
@@ -214,8 +278,6 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
       }
     }
   }, [rider])
-  const address = { city, pin, short, building, postal, district, street }
-  const confirmed = useRef<typeof address | null>(null)
   function cancelAddress() {
     const saved = confirmed.current
     if (!saved) return
@@ -227,7 +289,7 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
     setDistrict(saved.district)
     setStreet(saved.street)
   }
-  async function discover() {
+  async function discover(pin: api.Coordinates | undefined, city: number) {
     if (!pin && db)
       throw new Notice(t('حدد موقعك أولاً', 'Set your location first'))
     if (db && pin) {
@@ -246,7 +308,6 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
       setZone(zone.city_id)
       setFeed(nearby.data)
     } else setFeed(shops)
-    confirmed.current = address
     navigate('home')
   }
   async function checkout() {
@@ -391,6 +452,7 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
     ).values(),
   ].sort((a, b) => a.sort_order - b.sort_order)
   function content() {
+    if (page === 'restoring') return <ActivityIndicator />
     if (page === 'intro')
       return (
         <Card>
@@ -413,7 +475,8 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
         <Login
           task={task}
           done={(id) => {
-            setUser(id)
+            if (db) return
+            setDemo(id)
             go(cart.length ? 'cart' : feed.length ? 'home' : 'address')
           }}
           guest={() => go(feed.length ? 'home' : 'address')}
@@ -496,7 +559,16 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
               !street.trim() ||
               !district.trim()
             }
-            on={() => run(discover)}
+            on={() =>
+              run(async () => {
+                await discover(pin, city)
+                confirmed.current = address
+                if (db && pin && user) {
+                  const saved: Address = { ...address, pin }
+                  await saveAddress(user, saved)
+                }
+              })
+            }
           >
             {t('تأكيد العنوان', 'Confirm address')}
           </Button>
@@ -1131,8 +1203,14 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
             <Button
               on={() =>
                 run(async () => {
-                  if (db && user) await db.auth.signOut()
-                  setUser('')
+                  if (!user) return navigate('login')
+                  if (db) {
+                    const { error } = await db.auth.signOut({ scope: 'local' })
+                    if (error) throw error
+                    await clearAddress(user)
+                    return
+                  }
+                  setDemo('')
                   setHistory([])
                   setPin(undefined)
                   confirmed.current = null

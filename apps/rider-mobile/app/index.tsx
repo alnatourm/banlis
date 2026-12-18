@@ -1,6 +1,6 @@
 import { coordinates } from '@banlis/mobile/geo'
 import { useState, useEffect, useRef } from 'react'
-import { Modal, View, Linking } from 'react-native'
+import { ActivityIndicator, Modal, View, Linking } from 'react-native'
 import * as Camera from 'expo-image-picker'
 import {
   Shell,
@@ -18,6 +18,7 @@ import {
   point,
   Login,
   useTask,
+  useMobileSession,
   Notice,
 } from '@banlis/mobile'
 import * as api from '@banlis/api-client'
@@ -34,9 +35,16 @@ import {
 
 export default function App() {
   const task = useTask()
+  const { user } = useMobileSession('demo')
   return (
     <MobileTheme dark>
-      <Rider task={task} />
+      {user ? (
+        <Rider key={user} user={user} task={task} />
+      ) : (
+        <Shell dark task={task}>
+          {user === undefined ? <ActivityIndicator /> : <Login task={task} />}
+        </Shell>
+      )}
     </MobileTheme>
   )
 }
@@ -68,12 +76,17 @@ function Meter({ value, color }: { value: number; color: string }) {
     </View>
   )
 }
-function Rider({ task }: { task: ReturnType<typeof useTask> }) {
+function Rider({
+  task,
+  user,
+}: {
+  user: string
+  task: ReturnType<typeof useTask>
+}) {
   const c = useTheme(),
     { t, direction, strings: s } = c,
     { run } = task
-  const [user, setUser] = useState(db ? '' : 'demo'),
-    [online, setOnline] = useState(false),
+  const [online, setOnline] = useState(false),
     [zone, setZone] = useState(''),
     [job, setJob] = useState<Job>(),
     [end, setEnd] = useState(0),
@@ -270,12 +283,6 @@ function Rider({ task }: { task: ReturnType<typeof useTask> }) {
     dismiss()
     setLedger(true)
   }
-  if (!user)
-    return (
-      <Shell dark task={task}>
-        <Login task={task} done={setUser} />
-      </Shell>
-    )
   const meterColor =
     cash >= cap ? c.danger : cash >= cap * 0.8 ? c.gold : c.emerald
   const step = pickup ? 0 : pod ? 2 : 1
@@ -376,6 +383,21 @@ function Rider({ task }: { task: ReturnType<typeof useTask> }) {
                 'Go online with location to receive jobs',
               )}
             </Label>
+          )}
+          {db && (
+            <Button
+              disabled={task.busy}
+              on={() =>
+                run(async () => {
+                  if (!db) return
+                  if (online) await toggle()
+                  const { error } = await db.auth.signOut({ scope: 'local' })
+                  if (error) throw error
+                })
+              }
+            >
+              {t('تسجيل الخروج', 'Sign out')}
+            </Button>
           )}
           <Button on={() => setLedger(!ledger)}>
             {t('الأرباح والعهدة', 'Earnings & cash')}
