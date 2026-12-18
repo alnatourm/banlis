@@ -70,6 +70,7 @@ export function dishes(branch_id: string): Dish[] {
     name_en,
     id: branch_id + '-' + i,
     branch_id,
+    image_url: null,
     is_active: true,
     is_available: true,
     price_sar: i ? 12 : 24,

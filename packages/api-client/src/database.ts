@@ -251,6 +251,7 @@ export type NearbyArgs = Coordinates & {
 export type Named = { id: string; name_ar: string; name_en: string }
 export type Dish = Named & {
   branch_id: string
+  image_url: string | null
   price_sar: number
   calories: number | null
   is_active: boolean
@@ -326,7 +327,12 @@ export type Database = {
       cities: ReadTable<Named & { slug: string }>
       user_addresses: Write<Address & { id: string }, Address>
       merchants: ReadTable<
-        Named & { vat_registration_number: string | null; is_active: boolean }
+        Named & {
+          logo_url: string | null
+          cover_url: string | null
+          vat_registration_number: string | null
+          is_active: boolean
+        }
       >
       menu_items: ReadTable<Dish>
       modifier_groups: ReadTable<Group>
