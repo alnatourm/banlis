@@ -217,7 +217,13 @@ function Menu({ c, branch }: { c: Console; branch: string }) {
           else
             void save(
               'menu_items',
-              { ...names(f), ...values, branch_id: branch, is_available: true },
+              {
+                ...names(f),
+                ...values,
+                branch_id: branch,
+                image_url: null,
+                is_available: true,
+              },
               {},
               true,
             )

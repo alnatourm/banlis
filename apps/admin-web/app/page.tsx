@@ -391,6 +391,8 @@ function Partners({ c }: { c: Console }) {
                   ...names(f),
                   owner_id: String(f.get('owner')),
                   slug: String(f.get('slug')),
+                  logo_url: null,
+                  cover_url: null,
                   is_verified: false,
                   is_active: false,
                   vat_registration_number: String(f.get('vat')) || null,

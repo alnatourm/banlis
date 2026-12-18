@@ -21,6 +21,8 @@ export function demo(now = 0): PortalData {
     ][i]!,
     slug: name_en.toLowerCase().replaceAll(' ', '-'),
     owner_id: 'demo',
+    logo_url: null,
+    cover_url: null,
     is_active: i !== 3,
     is_verified: i !== 3,
     vat_registration_number: [
@@ -91,6 +93,7 @@ export function demo(now = 0): PortalData {
       category_id: c.id + i,
       name_ar: ar!,
       name_en: en!,
+      image_url: null,
       price_sar: i ? 6 : 32,
       calories: i ? 110 : 680,
       allergens: i ? ['Milk'] : c.id === '1' ? ['Fish'] : [],

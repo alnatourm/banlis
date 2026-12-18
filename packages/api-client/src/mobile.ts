@@ -56,13 +56,13 @@ export const removeCartModifier = (
 export const merchants = (db: BanlisClient) =>
   db
     .from('merchants')
-    .select('id,name_ar,name_en,vat_registration_number')
+    .select('id,name_ar,name_en,logo_url,cover_url,vat_registration_number')
     .eq('is_active', true)
 export const menu = (db: BanlisClient, branch: string) =>
   db
     .from('menu_items')
     .select(
-      'id,branch_id,name_ar,name_en,price_sar,calories,is_available,is_active,sort_order',
+      'id,branch_id,name_ar,name_en,image_url,price_sar,calories,is_available,is_active,sort_order',
     )
     .eq('branch_id', branch)
     .eq('is_active', true)

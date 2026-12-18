@@ -35,6 +35,8 @@ export type PortalRows = {
   merchants: NamedRow & {
     owner_id: string
     slug: string
+    logo_url: string | null
+    cover_url: string | null
     is_verified: boolean
     is_active: boolean
     vat_registration_number: string | null
@@ -77,6 +79,7 @@ export type PortalRows = {
   menu_items: NamedRow & {
     branch_id: string
     category_id: string | null
+    image_url: string | null
     price_sar: number
     calories: number | null
     allergens: string[]
@@ -194,7 +197,7 @@ export async function readPortal(
     merchant_members: 'id,user_id,merchant_id,branch_id,is_active',
     cities: 'id,name_ar,name_en',
     merchants:
-      'id,name_ar,name_en,owner_id,slug,is_verified,is_active,vat_registration_number',
+      'id,name_ar,name_en,owner_id,slug,logo_url,cover_url,is_verified,is_active,vat_registration_number',
     merchant_branches:
       'id,name_ar,name_en,merchant_id,city_id,is_active,is_busy,is_accepting_orders,avg_prep_time_minutes,address_line_ar,address_line_en',
     orders:
@@ -206,7 +209,7 @@ export async function readPortal(
     order_status_events: 'id,order_id,to_status,notes,created_at',
     menu_categories: 'id,branch_id,name_ar,name_en,is_active',
     menu_items:
-      'id,branch_id,category_id,name_ar,name_en,price_sar,calories,allergens,is_available',
+      'id,branch_id,category_id,name_ar,name_en,image_url,price_sar,calories,allergens,is_available',
     modifier_groups: 'id,branch_id,name_ar,name_en,is_active',
     modifier_options:
       'id,modifier_group_id,name_ar,name_en,price_delta_sar,is_available',
