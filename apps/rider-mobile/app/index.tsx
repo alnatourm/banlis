@@ -1,9 +1,12 @@
 import { coordinates } from '@banlis/mobile/geo'
 import { useState, useEffect, useRef } from 'react'
-import { Modal, View, Linking } from 'react-native'
+import { ActivityIndicator, Modal, View, Linking } from 'react-native'
 import * as Camera from 'expo-image-picker'
 import {
   Shell,
+  MobileTheme,
+  Badge,
+  RemoteImage,
   Card,
   Row,
   Label,
@@ -15,6 +18,7 @@ import {
   point,
   Login,
   useTask,
+  useMobileSession,
   Notice,
 } from '@banlis/mobile'
 import * as api from '@banlis/api-client'
@@ -23,6 +27,7 @@ import {
   remaining,
   deadline,
   validProof,
+  validPhoto,
   type Job,
   jobs,
   isOffer,
@@ -30,17 +35,58 @@ import {
 
 export default function App() {
   const task = useTask()
+  const { user } = useMobileSession('demo')
   return (
-    <Shell dark task={task}>
-      <Rider task={task} />
-    </Shell>
+    <MobileTheme dark>
+      {user ? (
+        <Rider key={user} user={user} task={task} />
+      ) : (
+        <Shell dark task={task}>
+          {user === undefined ? <ActivityIndicator /> : <Login task={task} />}
+        </Shell>
+      )}
+    </MobileTheme>
   )
 }
-function Rider({ task }: { task: ReturnType<typeof useTask> }) {
-  const { t, direction, strings: s } = useTheme(),
+function Meter({ value, color }: { value: number; color: string }) {
+  const c = useTheme()
+  return (
+    <View
+      accessibilityRole="progressbar"
+      accessibilityValue={{
+        min: 0,
+        max: 100,
+        now: Math.min(100, Math.round(value * 100)),
+      }}
+      style={{
+        height: 6,
+        borderRadius: 6,
+        overflow: 'hidden',
+        backgroundColor: c.edge,
+      }}
+    >
+      <View
+        style={{
+          height: 6,
+          borderRadius: 6,
+          backgroundColor: color,
+          width: `${Math.min(100, value * 100)}%`,
+        }}
+      />
+    </View>
+  )
+}
+function Rider({
+  task,
+  user,
+}: {
+  user: string
+  task: ReturnType<typeof useTask>
+}) {
+  const c = useTheme(),
+    { t, direction, strings: s } = c,
     { run } = task
-  const [user, setUser] = useState(db ? '' : 'demo'),
-    [online, setOnline] = useState(false),
+  const [online, setOnline] = useState(false),
     [zone, setZone] = useState(''),
     [job, setJob] = useState<Job>(),
     [end, setEnd] = useState(0),
@@ -136,6 +182,15 @@ function Rider({ task }: { task: ReturnType<typeof useTask> }) {
     setJob(next)
     setLedger(false)
     if (!isOffer(next) || !db) await info(next.order_id)
+    else {
+      // Pending offers may be visible before order details are readable.
+      const { data } = await db
+        .from('orders')
+        .select('payment_method,total_sar')
+        .eq('id', next.order_id)
+        .maybeSingle()
+      if (data) setCod(data.payment_method === 'cod' ? data.total_sar : null)
+    }
   }
   async function toggle() {
     if (db) {
@@ -181,7 +236,7 @@ function Rider({ task }: { task: ReturnType<typeof useTask> }) {
         .throwOnError()
     } else setZone(t('الملقا · الرياض', 'Al Malqa · Riyadh'))
     setOnline(!online)
-    if (!online) await find()
+    if (!online && cash < cap) await find()
   }
   async function accept() {
     if (!job || Date.now() >= end || cash >= cap) return
@@ -228,71 +283,266 @@ function Rider({ task }: { task: ReturnType<typeof useTask> }) {
     dismiss()
     setLedger(true)
   }
-  if (!user) return <Login task={task} done={setUser} />
+  const meterColor =
+    cash >= cap ? c.danger : cash >= cap * 0.8 ? c.gold : c.emerald
+  const step = pickup ? 0 : pod ? 2 : 1
+  const status = (
+    <Card
+      style={{
+        marginHorizontal: 16,
+        marginTop: 8,
+        padding: 10,
+        flexDirection: 'row',
+        alignItems: 'center',
+      }}
+    >
+      <View
+        style={{
+          width: 10,
+          height: 10,
+          borderRadius: 5,
+          backgroundColor: online ? c.emerald : c.subtleInk,
+        }}
+      />
+      <Label style={{ flex: 1, fontWeight: '700' }}>
+        {online ? t('متصل', 'Online') + ' · ' + zone : t('غير متصل', 'Offline')}
+      </Label>
+      <Button
+        size="sm"
+        pill
+        primary={!online}
+        color={online ? c.danger : c.bg}
+        style={{ minHeight: 40, borderWidth: 1 }}
+        disabled={!!job || task.busy}
+        on={() => run(toggle)}
+      >
+        {online ? t('قطع الاتصال', 'Go offline') : t('بدء العمل', 'Go online')}
+      </Button>
+    </Card>
+  )
   return (
-    <>
+    <Shell dark task={task} banner={status} screenKey={job?.status ?? 'idle'}>
       {!job && (
-        <Card>
-          <Label big>
-            {online ? t('متصل', 'Online') : t('غير متصل', 'Offline')}
-          </Label>
-          <Label muted>
-            {online
-              ? zone
-              : t(
-                  'فعّل الموقع لاستقبال الطلبات',
-                  'Go online with location to receive jobs',
+        <>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {[
+              t('أرباح الوردية', 'Shift earnings'),
+              t('التوصيلات', 'Deliveries'),
+              t('العهدة النقدية', 'Cash cap'),
+            ].map((title, i) => (
+              <Card
+                key={title}
+                tone="elevated"
+                style={{ flex: 1, padding: 8, gap: 5 }}
+              >
+                <Label muted style={{ fontSize: 12, lineHeight: 18 }}>
+                  {title}
+                </Label>
+                <Label
+                  style={{
+                    color: i === 0 ? c.emerald : c.ink,
+                    fontSize: i === 2 ? 14 : 20,
+                    fontWeight: '800',
+                  }}
+                >
+                  {
+                    [
+                      earned.toFixed(2) + ' ' + s.currency,
+                      count,
+                      cash.toFixed(0) + ' / ' + cap + ' ' + s.currency,
+                    ][i]
+                  }
+                </Label>
+                {i === 2 && <Meter value={cash / cap} color={meterColor} />}
+              </Card>
+            ))}
+          </View>
+          {cash >= cap && (
+            <Card style={{ backgroundColor: c.dangerSoft }}>
+              <Label style={{ color: c.danger }}>
+                {t(
+                  'بلغت حد النقد، سدّد العهدة قبل استلام عروض جديدة',
+                  'Cash cap reached. Settle cash before accepting more jobs.',
                 )}
-          </Label>
-          <Button primary on={() => run(toggle)}>
-            {online
-              ? t('قطع الاتصال', 'Go offline')
-              : t('بدء العمل', 'Go online')}
-          </Button>
-          {online && (
-            <Button disabled={cash >= cap} on={() => run(find)}>
+              </Label>
+            </Card>
+          )}
+          {online ? (
+            <Button
+              primary
+              size="lg"
+              disabled={cash >= cap || task.busy}
+              on={() => run(find)}
+            >
               {t('بحث عن عروض', 'Check offers')}
+            </Button>
+          ) : (
+            <Label muted>
+              {t(
+                'فعّل الموقع لاستقبال الطلبات',
+                'Go online with location to receive jobs',
+              )}
+            </Label>
+          )}
+          {db && (
+            <Button
+              disabled={task.busy}
+              on={() =>
+                run(async () => {
+                  if (!db) return
+                  if (online) await toggle()
+                  const { error } = await db.auth.signOut({ scope: 'local' })
+                  if (error) throw error
+                })
+              }
+            >
+              {t('تسجيل الخروج', 'Sign out')}
             </Button>
           )}
           <Button on={() => setLedger(!ledger)}>
             {t('الأرباح والعهدة', 'Earnings & cash')}
           </Button>
-        </Card>
+        </>
       )}
       {job && offer && (
-        <Card>
+        <Card tone="urgent">
           <Row>
-            <Label big>{t('عرض توصيل', 'Delivery offer')}</Label>
-            <Label big>{left} s</Label>
+            <Label style={{ fontSize: 18, fontWeight: '800' }}>
+              ⚡ {t('عرض توصيل جديد', 'New delivery offer')}
+            </Label>
+            <Badge large tone="gold" label={'⏱ ' + left + t('ث', 's')} />
           </Row>
-          <View
-            style={{
-              height: 5,
-              backgroundColor: '#FF6A2B',
-              width: ((left / 30) * 100 + '%') as `${number}%`,
-            }}
-          />
-          <Label big>
-            {job.rider_payout_sar.toFixed(2)} {s.currency}
-          </Label>
-          <Label>
-            {((job.distance_meters ?? 0) / 1000).toFixed(1)} {t('كم', 'km')}
-          </Label>
-          <Button
-            primary
-            disabled={!left || cash >= cap || task.busy}
-            on={() => run(accept)}
-          >
-            {t('قبول', 'Accept')}
-          </Button>
-          <Button disabled={task.busy} on={dismiss}>
-            {t('رفض', 'Decline')}
-          </Button>
+          <Meter value={left / 30} color={c.accent} />
+          <Card tone="elevated" style={{ padding: 14, borderRadius: 14 }}>
+            <Label muted>{t('أرباحك المضمونة', 'Guaranteed payout')}</Label>
+            <Row>
+              <Label big style={{ fontSize: 28 }}>
+                {job.rider_payout_sar.toFixed(2)} {s.currency}
+              </Label>
+              <Label muted>
+                {job.distance_meters == null
+                  ? '—'
+                  : (job.distance_meters / 1000).toFixed(1)}{' '}
+                {t('كم', 'km')}
+              </Label>
+            </Row>
+            <Row>
+              {cod === undefined ? (
+                <Badge
+                  label={t('تفاصيل الدفع عند القبول', 'Payment on acceptance')}
+                />
+              ) : cod === null ? (
+                <Badge
+                  tone="emerald"
+                  label={t('✓ مدفوع مسبقاً', '✓ Prepaid')}
+                />
+              ) : (
+                <Badge
+                  tone="gold"
+                  label={
+                    t('💵 تحصيل نقدي ', '💵 COD ') +
+                    cod.toFixed(2) +
+                    ' ' +
+                    s.currency
+                  }
+                />
+              )}
+            </Row>
+          </Card>
+          <View>
+            {[job.pickup_location, job.dropoff_location].map((loc, i) => (
+              <View
+                key={i}
+                style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}
+              >
+                <View style={{ alignItems: 'center' }}>
+                  <View
+                    style={{
+                      height: 20,
+                      width: 2,
+                      backgroundColor: i ? c.edge : 'transparent',
+                    }}
+                  />
+                  <View
+                    style={{
+                      width: 10,
+                      height: 10,
+                      borderRadius: 5,
+                      backgroundColor: i ? c.emerald : c.accent,
+                    }}
+                  />
+                  <View
+                    style={{
+                      height: 20,
+                      width: 2,
+                      backgroundColor: i ? 'transparent' : c.edge,
+                    }}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Label>
+                    {i ? t('التسليم', 'Drop-off') : t('الاستلام', 'Pickup')}
+                  </Label>
+                  <Label muted style={{ fontSize: 13 }}>
+                    {coordinates(loc) ??
+                      (i
+                        ? t('موقع العميل', 'Customer')
+                        : t('المتجر', 'Merchant'))}
+                  </Label>
+                </View>
+              </View>
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Button
+              primary
+              size="lg"
+              style={{ flex: 2, minHeight: 54 }}
+              disabled={!left || cash >= cap || task.busy}
+              on={() => run(accept)}
+            >
+              {t('قبول الطلب', 'Accept')}
+            </Button>
+            <Button
+              variant="outline"
+              style={{ flex: 1, minHeight: 48, backgroundColor: c.elevated }}
+              disabled={task.busy}
+              on={dismiss}
+            >
+              {t('رفض', 'Decline')}
+            </Button>
+          </View>
         </Card>
       )}
       {job && !offer && (
         <Card>
           <Label muted>#{job.order_id}</Label>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {[
+              t('الاستلام', 'Pickup'),
+              t('التوصيل', 'Drop-off'),
+              t('الإثبات', 'Proof'),
+            ].map((label, i) => (
+              <View
+                key={label}
+                style={{
+                  flex: 1,
+                  borderTopWidth: 4,
+                  borderColor:
+                    step === i ? c.accent : i < step ? c.emerald : c.edge,
+                }}
+              >
+                <Label
+                  style={{
+                    fontSize: 12,
+                    color: step === i ? c.accent : c.muted,
+                  }}
+                >
+                  {i + 1} {label}
+                </Label>
+              </View>
+            ))}
+          </View>
           <Label big>
             {pickup
               ? t('1 · استلام من المتجر', '1 · Pickup')
@@ -301,13 +551,21 @@ function Rider({ task }: { task: ReturnType<typeof useTask> }) {
                 : t('2 · التوصيل للعميل', '2 · Drop-off')}
           </Label>
           {destination && (
-            <Button
-              on={() =>
-                Linking.openURL('https://maps.google.com/?daddr=' + destination)
-              }
-            >
-              {t('الملاحة', 'Navigate')} ↗
-            </Button>
+            <>
+              <Label muted>{destination}</Label>
+              <Button
+                variant="outline"
+                color={c.info}
+                style={{ borderColor: c.info, backgroundColor: c.elevated }}
+                on={() =>
+                  Linking.openURL(
+                    'https://maps.google.com/?daddr=' + destination,
+                  )
+                }
+              >
+                {t('فتح الملاحة في الخرائط', 'Open directions')} ↗
+              </Button>
+            </>
           )}
           {cod === undefined ? (
             <Button on={() => run(() => info(job.order_id))}>{s.retry}</Button>
@@ -334,9 +592,10 @@ function Rider({ task }: { task: ReturnType<typeof useTask> }) {
                 ltr
                 numeric
                 otp
+                pin
                 title={t('رمز التسليم · 4 أرقام', 'Delivery PIN · 4 digits')}
                 value={otp}
-                set={setOtp}
+                set={(v) => setOtp(v.replace(/[^0-9]/g, ''))}
               />
               <Field
                 ltr
@@ -347,28 +606,52 @@ function Rider({ task }: { task: ReturnType<typeof useTask> }) {
                 value={photo}
                 set={setPhoto}
               />
-              {!db && (
-                <Button
-                  on={() =>
-                    run(async () => {
-                      if (
-                        !(await Camera.requestCameraPermissionsAsync()).granted
-                      )
-                        throw Error()
-                      const result = await Camera.launchCameraAsync()
-                      if (!result.canceled) setPhoto(result.assets[0].uri)
-                    })
-                  }
-                >
-                  {t('التقاط صورة تجريبية', 'Capture demo photo')}
-                </Button>
-              )}
+              <View
+                style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}
+              >
+                {!!photo && (
+                  <RemoteImage
+                    uri={validPhoto(photo, !db) ? photo : null}
+                    width={88}
+                    height={88}
+                    radius={12}
+                    fallbackIcon="📷"
+                  />
+                )}
+                <View style={{ flex: 1, gap: 8 }}>
+                  {!!photo && (
+                    <Button size="sm" variant="danger" on={() => setPhoto('')}>
+                      {t('إزالة الصورة', 'Clear photo')}
+                    </Button>
+                  )}
+                  {!db && (
+                    <Button
+                      on={() =>
+                        run(async () => {
+                          if (
+                            !(await Camera.requestCameraPermissionsAsync())
+                              .granted
+                          )
+                            throw Error()
+                          const result = await Camera.launchCameraAsync()
+                          if (!result.canceled) setPhoto(result.assets[0].uri)
+                        })
+                      }
+                    >
+                      {t('التقاط صورة تجريبية', 'Capture demo photo')}
+                    </Button>
+                  )}
+                </View>
+              </View>
               <Button
+                size="lg"
                 primary
                 disabled={
                   !validProof(otp, photo, !db) || cod === undefined || task.busy
                 }
-                on={() => (cod !== null ? setModal(true) : run(() => finish(false)))}
+                on={() =>
+                  cod !== null ? setModal(true) : run(() => finish(false))
+                }
               >
                 {t('إتمام التسليم', 'Complete delivery')}
               </Button>
@@ -387,12 +670,14 @@ function Rider({ task }: { task: ReturnType<typeof useTask> }) {
                   }}
                 >
                   <Card>
-                    <Label big>
+                    <Label big style={{ fontSize: 24, color: c.warning }}>
                       {t('تحصيل نقدي', 'Collect cash')} · {cod?.toFixed(2)}{' '}
                       {s.currency}
                     </Label>
                     <Button
                       primary
+                      size="lg"
+                      style={{ minHeight: 54, backgroundColor: c.emerald }}
                       disabled={task.busy}
                       on={() => run(() => finish(true))}
                     >
@@ -419,15 +704,8 @@ function Rider({ task }: { task: ReturnType<typeof useTask> }) {
             {t('النقد المحصل في الجلسة', 'Cash collected this session')} ·{' '}
             {cash.toFixed(2)} / {cap} {s.currency}
           </Label>
-          <View
-            style={{
-              height: 8,
-              borderRadius: 8,
-              backgroundColor: cash > cap * 0.8 ? '#F59E0B' : '#34D399',
-              width: (Math.min(100, (cash / cap) * 100) + '%') as `${number}%`,
-            }}
-          />
-          {cash > cap * 0.8 && (
+          <Meter value={cash / cap} color={meterColor} />
+          {cash >= cap * 0.8 && (
             <Label>
               {t(
                 'اقتربت من حد النقد · سدد عبر مدى أو STC Pay',
@@ -437,6 +715,6 @@ function Rider({ task }: { task: ReturnType<typeof useTask> }) {
           )}
         </Card>
       )}
-    </>
+    </Shell>
   )
 }

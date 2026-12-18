@@ -6,6 +6,11 @@ import {
   type ReactNode,
 } from 'react'
 import {
+  AppState,
+  Platform,
+  Image,
+  type ViewStyle,
+  type TextStyle,
   Text,
   Pressable,
   View,
@@ -17,8 +22,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Location from 'expo-location'
 import { createBanlisClient } from '@banlis/api-client'
-import { banlisTheme } from '@banlis/ui'
+import { banlisTheme, darkColors } from '@banlis/ui'
 import { localize, type Locale } from '@banlis/shared'
+
+import { storage } from './storage'
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL
 const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY
@@ -27,9 +34,68 @@ if (Boolean(url) !== Boolean(key))
 export const db =
   url && key
     ? createBanlisClient(url, key, {
-        auth: { persistSession: false, detectSessionInUrl: false },
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: false,
+          storage,
+        },
       })
     : null
+export function useMobileSession(
+  demoUser = '',
+  onLogout?: (id: string) => Promise<void>,
+) {
+  const [session, setSession] = useState({
+    user: db ? undefined : demoUser,
+    generation: 0,
+  })
+  useEffect(() => {
+    if (!db) return
+    const { auth } = db
+    let mounted = true
+    let current: string | undefined
+    function update(user: string) {
+      if (!mounted || current === user) return
+      const previous = current
+      current = user
+      if (previous && onLogout) void onLogout(previous).catch(() => {})
+      // Reset private component state on logout or a direct account switch.
+      setSession((old) => ({
+        user,
+        generation: old.generation + (previous ? 1 : 0),
+      }))
+    }
+    const {
+      data: { subscription },
+    } = auth.onAuthStateChange((_, session) => {
+      update(session?.user.id ?? '')
+    })
+    // A newer auth event takes precedence over a delayed initial read.
+    void auth.getSession().then(
+      ({ data }) => {
+        if (current === undefined) update(data.session?.user.id ?? '')
+      },
+      () => {
+        if (current === undefined) update('')
+      },
+    )
+    const listener =
+      Platform.OS !== 'web'
+        ? AppState.addEventListener('change', (state) => {
+            if (state === 'active') void auth.startAutoRefresh()
+            else void auth.stopAutoRefresh()
+          })
+        : undefined
+    return () => {
+      mounted = false
+      subscription.unsubscribe()
+      listener?.remove()
+    }
+  }, [onLogout])
+  return session
+}
+
 export async function gps() {
   if (!(await Location.requestForegroundPermissionsAsync()).granted)
     throw Error()
@@ -51,7 +117,23 @@ function palette(locale: Locale, dark: boolean) {
     ink: dark ? colors.ink.darkPrimary : colors.ink.primary,
     muted: dark ? colors.ink.darkSecondary : colors.ink.secondary,
     edge: dark ? colors.border.dark : colors.border.default,
-    accent: dark ? '#FF6A2B' : colors.brand.primary,
+    accent: dark ? darkColors.primary : colors.brand.primary,
+    surface: dark ? darkColors.card : colors.surface.card,
+    elevated: dark ? darkColors.elevated : colors.surface.subtle,
+    subtleInk: colors.ink.muted,
+    accentDark: dark ? '#FFAB80' : colors.brand.primaryDark,
+    accentSoft: dark ? '#2A1810' : colors.brand.primarySoft,
+    emerald: dark ? '#34D399' : colors.brand.secondary,
+    emeraldSoft: dark
+      ? darkColors.status.successBg
+      : colors.brand.secondarySoft,
+    warning: dark ? darkColors.status.warningText : colors.status.warningText,
+    warningSoft: dark ? darkColors.status.warningBg : colors.status.warningBg,
+    danger: dark ? darkColors.status.dangerText : colors.status.dangerText,
+    dangerSoft: dark ? darkColors.status.dangerBg : colors.status.dangerBg,
+    info: dark ? darkColors.status.infoText : colors.status.infoText,
+    gold: colors.brand.gold,
+    onAccent: dark ? darkColors.canvas : colors.surface.card,
   }
 }
 const Theme = createContext(palette('ar', false))
@@ -61,10 +143,18 @@ export function Label({
   children,
   big = false,
   muted = false,
-}: Children & { big?: boolean; muted?: boolean }) {
+  style,
+  lines,
+}: Children & {
+  big?: boolean
+  muted?: boolean
+  style?: TextStyle
+  lines?: number
+}) {
   const c = useTheme()
   return (
     <Text
+      numberOfLines={lines}
       style={{
         writingDirection: c.direction,
         textAlign: c.ar ? 'right' : 'left',
@@ -73,6 +163,7 @@ export function Label({
         lineHeight: big ? 34 : 24,
         fontWeight: big ? '800' : '500',
         fontVariant: ['tabular-nums'],
+        ...style,
       }}
     >
       {children}
@@ -94,54 +185,105 @@ export function Row({ children }: Children) {
     </View>
   )
 }
-export function Card({ children }: Children) {
-  const c = useTheme()
-  return (
-    <View
-      style={{
-        padding: 16,
-        gap: 10,
-        borderRadius: 20,
-        backgroundColor: c.card,
-        borderWidth: 1,
-        borderColor: c.edge,
-      }}
+export function Card({
+  children,
+  noPad,
+  tone = 'default',
+  onPress,
+  style,
+}: Children & {
+  noPad?: boolean
+  tone?: 'default' | 'urgent' | 'elevated'
+  onPress?: () => void
+  style?: ViewStyle
+}) {
+  const c = useTheme(),
+    urgent = tone === 'urgent'
+  const frame: ViewStyle = {
+    padding: noPad ? 0 : 16,
+    gap: noPad ? 0 : 10,
+    borderRadius: urgent ? 20 : 16,
+    overflow: 'hidden',
+    borderWidth: urgent ? 2 : 1,
+    borderColor: urgent ? c.accent : c.edge,
+    backgroundColor: tone === 'elevated' ? c.elevated : c.card,
+    ...(!c.dark && {
+      shadowColor: c.ink,
+      shadowOpacity: 0.05,
+      shadowRadius: 8,
+      elevation: 2,
+    }),
+    ...style,
+  }
+  return onPress ? (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [frame, pressed && { opacity: 0.8 }]}
     >
       {children}
-    </View>
+    </Pressable>
+  ) : (
+    <View style={frame}>{children}</View>
   )
 }
 export function Button({
   children,
   on,
-  primary = false,
-  disabled = false,
-}: Children & { on: () => void; primary?: boolean; disabled?: boolean }) {
+  primary,
+  disabled,
+  variant = primary ? 'primary' : 'secondary',
+  size = 'md',
+  pill,
+  icon,
+  style,
+  color,
+}: Children & {
+  on: () => void
+  primary?: boolean
+  disabled?: boolean
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger'
+  size?: 'sm' | 'md' | 'lg'
+  pill?: boolean
+  icon?: ReactNode
+  style?: ViewStyle
+  color?: string
+}) {
   const c = useTheme()
+  const [backgroundColor, ink] = {
+    primary: [c.accent, c.onAccent],
+    secondary: [c.dark ? c.elevated : c.accentSoft, c.accentDark],
+    outline: [c.card, c.ink],
+    ghost: ['transparent', c.accentDark],
+    danger: [c.dangerSoft, c.danger],
+  }[variant]
   return (
     <Pressable
       accessibilityRole="button"
       disabled={disabled}
+      hitSlop={size === 'sm' ? 6 : undefined}
       onPress={on}
       style={({ pressed }) => ({
-        minHeight: 48,
+        minHeight: { sm: 36, md: 46, lg: 52 }[size],
+        borderRadius: pill ? 9999 : { sm: 10, md: 12, lg: 14 }[size],
         paddingHorizontal: 12,
+        alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 14,
+        flexDirection: 'row',
+        gap: 5,
+        borderWidth: variant === 'outline' ? 1 : 0,
+        borderColor: c.edge,
+        backgroundColor,
+        ...style,
         opacity: disabled ? 0.45 : pressed ? 0.75 : 1,
-        backgroundColor: primary ? c.accent : c.dark ? '#1C2434' : '#FFF2EC',
       })}
     >
+      {icon}
       <Text
         style={{
-          color: primary
-            ? c.dark
-              ? '#0B0F17'
-              : 'white'
-            : c.dark
-              ? '#FFAB80'
-              : '#B83200',
-          fontSize: 15,
+          flexShrink: 1,
+          color: color ?? ink,
+          fontSize: { sm: 13, md: 15, lg: 16 }[size],
           fontWeight: '700',
           textAlign: 'center',
           fontVariant: ['tabular-nums'],
@@ -152,6 +294,215 @@ export function Button({
     </Pressable>
   )
 }
+export function RemoteImage({
+  uri,
+  width = '100%',
+  height,
+  radius = 0,
+  fallbackIcon = '🍽️',
+  fallbackLabel,
+  style,
+}: {
+  uri?: string | null
+  width?: ViewStyle['width']
+  height: number
+  radius?: number
+  fallbackIcon?: string
+  fallbackLabel?: string
+  style?: ViewStyle
+}) {
+  const c = useTheme(),
+    [failed, fail] = useState<string>()
+  return (
+    <View
+      style={{
+        width,
+        height,
+        borderRadius: radius,
+        overflow: 'hidden',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: c.elevated,
+        ...style,
+      }}
+    >
+      {uri && failed !== uri ? (
+        <Image
+          key={uri}
+          source={{ uri }}
+          resizeMode="cover"
+          style={{ width: '100%', height: '100%' }}
+          onError={() => fail(uri)}
+        />
+      ) : (
+        <Text
+          style={{
+            fontSize: height > 100 ? 42 : 21,
+            fontWeight: '800',
+            color: c.accentDark,
+          }}
+        >
+          {fallbackLabel?.trim().slice(0, 2) || fallbackIcon}
+        </Text>
+      )}
+    </View>
+  )
+}
+export function Badge({
+  label,
+  tone = 'neutral',
+  dot,
+  large,
+}: {
+  label: string
+  tone?: 'brand' | 'emerald' | 'gold' | 'danger' | 'neutral'
+  dot?: boolean
+  large?: boolean
+}) {
+  const c = useTheme()
+  const [backgroundColor, color] = {
+    brand: [c.accentSoft, c.accentDark],
+    emerald: [c.emeraldSoft, c.emerald],
+    gold: [c.warningSoft, c.warning],
+    danger: [c.dangerSoft, c.danger],
+    neutral: [c.elevated, c.muted],
+  }[tone]
+  return (
+    <View
+      style={{
+        backgroundColor,
+        borderRadius: 9999,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        maxWidth: '100%',
+      }}
+    >
+      {dot && (
+        <View
+          style={{
+            width: 7,
+            height: 7,
+            borderRadius: 4,
+            backgroundColor: color,
+          }}
+        />
+      )}
+      <Text
+        style={{
+          color,
+          fontWeight: large ? '800' : '700',
+          fontSize: large ? 16 : 12,
+          fontVariant: ['tabular-nums'],
+          flexShrink: 1,
+        }}
+      >
+        {label}
+      </Text>
+    </View>
+  )
+}
+export function BottomNav<K extends string>({
+  items,
+  active,
+  onSelect,
+}: {
+  items: { key: K; label: string; icon: string; badge?: number }[]
+  active: string
+  onSelect: (k: K) => void
+}) {
+  const c = useTheme()
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        height: 60,
+        borderTopWidth: 1,
+        borderColor: c.edge,
+        backgroundColor: c.card,
+        paddingHorizontal: 6,
+      }}
+    >
+      {items.map(({ key, label, icon, badge }) => {
+        const selected = active === key,
+          color = selected ? c.accent : c.subtleInk
+        return (
+          <Pressable
+            key={key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected }}
+            onPress={() => onSelect(key)}
+            style={{
+              flex: 1,
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderTopWidth: 2,
+              borderColor: selected ? c.accent : 'transparent',
+            }}
+          >
+            <Text style={{ fontSize: 20, color }}>{icon}</Text>
+            <Text style={{ fontSize: 11, fontWeight: '700', color }}>
+              {label}
+            </Text>
+            {!!badge && (
+              <View style={{ position: 'absolute', end: 0 }}>
+                <Badge tone="brand" label={String(badge)} />
+              </View>
+            )}
+          </Pressable>
+        )
+      })}
+    </View>
+  )
+}
+export function StickyBar({
+  label,
+  meta,
+  badge,
+  onPress,
+  tone = 'brand',
+}: {
+  label: string
+  meta?: string
+  badge?: string | number
+  onPress: () => void
+  tone?: 'brand' | 'emerald'
+}) {
+  const c = useTheme()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={{
+        height: 54,
+        marginHorizontal: 16,
+        marginBottom: 10,
+        borderRadius: 14,
+        backgroundColor: tone === 'brand' ? c.accent : c.emerald,
+        paddingHorizontal: 16,
+        flexDirection: 'row',
+        gap: 8,
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        elevation: 4,
+      }}
+    >
+      {badge != null && <Badge label={String(badge)} />}
+      <Label style={{ flex: 1, fontWeight: '800', color: c.onAccent }}>
+        {label}
+      </Label>
+      <Label style={{ color: c.onAccent, fontWeight: '700' }}>
+        {meta} {c.ar ? '‹' : '›'}
+      </Label>
+    </Pressable>
+  )
+}
+export function Divider() {
+  const c = useTheme()
+  return <View style={{ height: 1, backgroundColor: c.edge }} />
+}
 export function Field({
   title,
   value,
@@ -159,6 +510,7 @@ export function Field({
   ltr = false,
   numeric = false,
   otp = false,
+  pin = false,
 }: {
   title: string
   value: string
@@ -166,12 +518,14 @@ export function Field({
   ltr?: boolean
   numeric?: boolean
   otp?: boolean
+  pin?: boolean
 }) {
   const c = useTheme()
   return (
     <View>
       <Label muted>{title}</Label>
       <TextInput
+        maxLength={pin ? 4 : undefined}
         accessibilityLabel={title}
         value={value}
         onChangeText={set}
@@ -187,6 +541,14 @@ export function Field({
           borderWidth: 1,
           writingDirection: ltr ? 'ltr' : c.direction,
           textAlign: ltr || !c.ar ? 'left' : 'right',
+          ...(pin
+            ? {
+                textAlign: 'center' as const,
+                fontSize: 24,
+                letterSpacing: 8,
+                fontVariant: ['tabular-nums' as const],
+              }
+            : {}),
         }}
       />
     </View>
@@ -210,18 +572,45 @@ export function useTask() {
   return { busy, error, run, setError }
 }
 export class Notice extends Error {}
+const noToggle = () => undefined
+const Language = createContext<() => void>(noToggle)
+export function MobileTheme({
+  children,
+  dark = false,
+}: Children & { dark?: boolean }) {
+  const [lang, setLang] = useState<Locale>('ar')
+  return (
+    <Language.Provider value={() => setLang(lang === 'ar' ? 'en' : 'ar')}>
+      <Theme.Provider value={palette(lang, dark)}>{children}</Theme.Provider>
+    </Language.Provider>
+  )
+}
 export function Shell({
   children,
   dark = false,
   task,
   footer,
+  headerSlot,
+  stickyBar,
+  bottomNav,
+  hideHeader,
+  screenKey,
+  banner,
 }: Children & {
   dark?: boolean
   task: ReturnType<typeof useTask>
   footer?: ReactNode
+  headerSlot?: ReactNode
+  stickyBar?: ReactNode
+  bottomNav?: ReactNode
+  hideHeader?: boolean
+  screenKey?: string
+  banner?: ReactNode
 }) {
+  const inherited = useTheme(),
+    toggle = useContext(Language)
   const [lang, setLang] = useState<Locale>('ar')
-  const c = palette(lang, dark)
+  const c = toggle === noToggle ? palette(lang, dark) : inherited
   return (
     <Theme.Provider value={c}>
       <SafeAreaView
@@ -234,16 +623,48 @@ export function Shell({
             maxWidth: 640,
             alignSelf: 'center',
             flex: 1,
-            paddingHorizontal: 16,
           }}
         >
-          <Row>
-            <Label big>{dark ? 'BANLIS  /  RIDER' : 'BANLIS  •  بانلس'}</Label>
-            {!db && <Label muted>{c.t('تجريبي', 'Demo')}</Label>}
-            <Button on={() => setLang(c.ar ? 'en' : 'ar')}>
-              {c.ar ? 'English' : 'العربية'}
-            </Button>
-          </Row>
+          {!hideHeader && (
+            <View
+              style={{
+                minHeight: 52,
+                paddingVertical: 8,
+                paddingHorizontal: 12,
+                borderBottomWidth: 1,
+                borderColor: c.edge,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <View style={{ alignItems: 'center' }}>
+                <Badge
+                  tone={c.dark ? 'neutral' : 'brand'}
+                  label={c.dark ? 'BANLIS / RIDER' : 'BANLIS • بانلس'}
+                />
+                {!db && (
+                  <Text style={{ color: c.muted, fontSize: 10 }}>
+                    {c.t('تجريبي', 'Demo')}
+                  </Text>
+                )}
+              </View>
+              <View style={{ flex: 1 }}>{headerSlot}</View>
+              <Button
+                size="sm"
+                pill
+                variant="outline"
+                on={
+                  toggle === noToggle
+                    ? () => setLang(c.ar ? 'en' : 'ar')
+                    : toggle
+                }
+              >
+                {c.ar ? 'EN' : 'العربية'}
+              </Button>
+            </View>
+          )}
+          {banner}
           {task.busy && <ActivityIndicator color={c.accent} />}
           {!!task.error && (
             <Button on={() => task.setError('')}>
@@ -257,12 +678,21 @@ export function Shell({
             </Button>
           )}
           <ScrollView
+            key={screenKey}
+            style={{ flex: 1 }}
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ gap: 14, paddingVertical: 20 }}
+            contentContainerStyle={{
+              gap: 14,
+              paddingHorizontal: 16,
+              paddingTop: 14,
+              paddingBottom: stickyBar ? 88 : 24,
+            }}
           >
             {children}
           </ScrollView>
           {footer}
+          {stickyBar}
+          {bottomNav}
         </View>
       </SafeAreaView>
     </Theme.Provider>
@@ -273,7 +703,7 @@ export function Login({
   guest,
   task,
 }: {
-  done: (id: string) => void
+  done?: (id: string) => void
   guest?: () => void
   task: ReturnType<typeof useTask>
 }) {
@@ -303,7 +733,13 @@ export function Login({
       <Label big>{t('تسجيل الدخول', 'Sign in')}</Label>
       {!sent ? (
         <>
-          <Field title="+966 • 5X XXX XXXX" numeric ltr value={phone} set={setPhone} />
+          <Field
+            title="+966 • 5X XXX XXXX"
+            numeric
+            ltr
+            value={phone}
+            set={setPhone}
+          />
           <Button primary on={send}>
             {t('إرسال رمز التحقق', 'Send verification code')}
           </Button>
@@ -324,7 +760,7 @@ export function Login({
             primary
             on={() =>
               task.run(async () => {
-                if (!db) return done('demo')
+                if (!db) return done?.('demo')
                 const { data, error } = await db.auth.verifyOtp({
                   phone: number,
                   token: code,
@@ -332,7 +768,7 @@ export function Login({
                 })
                 if (error || !data.user)
                   throw new Notice(t('رمز غير صالح', 'Invalid code'))
-                done(data.user.id)
+                done?.(data.user.id)
               })
             }
           >
@@ -352,7 +788,7 @@ export function Login({
         </>
       )}
       {!db && (
-        <Button on={() => done('demo')}>
+        <Button on={() => done?.('demo')}>
           {t('بدء التجربة بدون رسالة', 'Try demo without SMS')}
         </Button>
       )}

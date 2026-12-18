@@ -17,6 +17,8 @@ export const deadline = (expires: string | null, now: number) =>
   Math.min(now + 30000, expires ? Date.parse(expires) : Infinity)
 export const validProof = (otp: string, uri: string, demo: boolean) =>
   /^\d{4}$/.test(otp) &&
+  validPhoto(uri, demo)
+export const validPhoto = (uri: string, demo: boolean) =>
   (!uri ||
     /^https:\/\/[^\s]+$/i.test(uri) ||
     (demo && /^(file:|blob:|data:image\/|content:)/.test(uri)))
