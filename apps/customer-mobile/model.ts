@@ -1,6 +1,8 @@
 import { Buffer } from 'buffer'
 import type {
   Dish,
+  Named,
+  BanlisClient,
   Option,
   NearbyBranch,
   Order,
@@ -9,6 +11,8 @@ import type {
 import { sarToHalalas } from '@banlis/shared'
 export type Shop = Pick<
   NearbyBranch,
+  | 'logo_url'
+  | 'cover_url'
   | 'branch_id'
   | 'merchant_name_ar'
   | 'merchant_name_en'
@@ -19,7 +23,13 @@ export type Shop = Pick<
   | 'merchant_type'
   | 'min_order_sar'
 >
-export type Line = { dish: Dish; options: Option[]; qty: number; note: string }
+export type Line = {
+  plain?: boolean
+  dish: Dish
+  options: Option[]
+  qty: number
+  note: string
+}
 export type Groups = Awaited<ReturnType<typeof modifiers>>
 export type Receipt = Pick<
   Order,
@@ -41,6 +51,8 @@ export const cities = [
 export const shops: Shop[] = ['بيت الكبسة', 'بن وحلا', 'مخبز الحي'].map(
   (merchant_name_ar, i) => ({
     merchant_name_ar,
+    logo_url: null,
+    cover_url: null,
     merchant_name_en: ['Kabsa House', 'Bean & Sweet', 'District Bakery'][i],
     branch_id: String(i),
     rating_avg: 4.9 - i * 0.2,
@@ -51,7 +63,28 @@ export const shops: Shop[] = ['بيت الكبسة', 'بن وحلا', 'مخبز 
     min_order_sar: 0,
   }),
 )
-export function dishes(branch_id: string): Dish[] {
+type Category = Named & { sort_order: number; is_active: boolean }
+export type MenuDish = Dish & {
+  category: Category | null
+  description_ar?: string | null
+  description_en?: string | null
+}
+// The shared menu projection currently excludes descriptions and category names.
+export async function storefront(client: BanlisClient, branch: string) {
+  const { data } = await client
+    .from('menu_items')
+    .select(
+      'id,branch_id,name_ar,name_en,description_ar,description_en,image_url,price_sar,calories,is_available,is_active,sort_order,category:menu_categories(id,name_ar,name_en,sort_order,is_active)',
+    )
+    .eq('branch_id', branch)
+    .eq('is_active', true)
+    .eq('is_available', true)
+    .order('sort_order')
+    .throwOnError()
+    .overrideTypes<MenuDish[], { merge: false }>()
+  return data.filter((d) => d.category?.is_active)
+}
+export function dishes(branch_id: string): MenuDish[] {
   return [
     [
       ['كبسة دجاج', 'Chicken kabsa'],
@@ -70,6 +103,13 @@ export function dishes(branch_id: string): Dish[] {
     name_en,
     id: branch_id + '-' + i,
     branch_id,
+    category: {
+      id: String(i),
+      sort_order: i,
+      is_active: true,
+      name_ar: i ? 'مختارات' : 'الأكثر طلباً',
+      name_en: i ? 'Selections' : 'Bestsellers',
+    },
     image_url: null,
     is_active: true,
     is_available: true,

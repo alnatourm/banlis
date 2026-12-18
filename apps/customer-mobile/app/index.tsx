@@ -1,9 +1,14 @@
 import { coordinates } from '@banlis/mobile/geo'
-import { useState, useEffect } from 'react'
-import { View, Linking } from 'react-native'
+import { useState, useEffect, useRef } from 'react'
+import { Pressable, View, Linking } from 'react-native'
 import QRCode from 'react-native-qrcode-svg'
 import {
   Shell,
+  MobileTheme,
+  RemoteImage,
+  BottomNav,
+  StickyBar,
+  Divider,
   Card,
   Row,
   Label,
@@ -26,6 +31,8 @@ import {
 import * as api from '@banlis/api-client'
 import {
   shops,
+  storefront,
+  type MenuDish,
   dishes,
   sizes,
   cost,
@@ -38,7 +45,8 @@ import {
   type Shop,
   type Groups,
 } from '../model'
-import { Item } from '../Item'
+import { Categories, Chips, Merchant, SearchBar } from '../Discovery'
+import { Item, Stepper } from '../Item'
 import { submit, rebuild } from '../live'
 
 type Page =
@@ -56,15 +64,20 @@ type Page =
 export default function App() {
   const task = useTask()
   return (
-    <Shell task={task}>
+    <MobileTheme>
       <Customer task={task} />
-    </Shell>
+    </MobileTheme>
   )
 }
 function Customer({ task }: { task: ReturnType<typeof useTask> }) {
-  const { t, ar, strings: s } = useTheme(),
+  const c = useTheme(),
+    { t, ar, strings: s } = c,
     { run } = task
   const [page, go] = useState<Page>('intro'),
+    [returnPage, setReturnPage] = useState<Page>('home'),
+    [storeOrigin, setStoreOrigin] = useState<Page>('home'),
+    [selectedCategory, setSelectedCategory] = useState(''),
+    [voucher, setVoucher] = useState(''),
     [user, setUser] = useState(''),
     [city, setCity] = useState(0),
     [pin, setPin] = useState<api.Coordinates>()
@@ -76,7 +89,7 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
     [zone, setZone] = useState('')
   const [feed, setFeed] = useState<Shop[]>([]),
     [shop, setShop] = useState<Shop>(),
-    [menu, setMenu] = useState<api.Dish[]>([]),
+    [menu, setMenu] = useState<MenuDish[]>([]),
     [selected, setSelected] = useState<{ dish: api.Dish; groups: Groups }>()
   const [query, setQuery] = useState(''),
     [filters, filter] = useState<string[]>([]),
@@ -201,6 +214,19 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
       }
     }
   }, [rider])
+  const address = { city, pin, short, building, postal, district, street }
+  const confirmed = useRef<typeof address | null>(null)
+  function cancelAddress() {
+    const saved = confirmed.current
+    if (!saved) return
+    setCity(saved.city)
+    setPin(saved.pin)
+    setShort(saved.short)
+    setBuilding(saved.building)
+    setPostal(saved.postal)
+    setDistrict(saved.district)
+    setStreet(saved.street)
+  }
   async function discover() {
     if (!pin && db)
       throw new Notice(t('حدد موقعك أولاً', 'Set your location first'))
@@ -216,9 +242,11 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
         .throwOnError()
       if (match.data.slug !== cities[city][1].toLowerCase())
         throw new Notice(t('تحقق من المدينة', 'Check selected city'))
+      const nearby = await api.nearbyBranches(db, pin).throwOnError()
       setZone(zone.city_id)
-      setFeed((await api.nearbyBranches(db, pin).throwOnError()).data)
+      setFeed(nearby.data)
     } else setFeed(shops)
+    confirmed.current = address
     navigate('home')
   }
   async function checkout() {
@@ -284,174 +312,241 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
     setCart([])
     setTip('0')
     setPromo('')
+    setVoucher('')
     navigate('track')
   }
   const tabs = {
-    home: s.home,
+    home: t('الرئيسية', 'Home'),
     search: s.search,
-    orders: s.orders,
+    orders: t('طلباتي', 'Orders'),
     wallet: t('المحفظة', 'Wallet'),
     account: s.account,
   }
   const visible = feed.filter(
     (f) =>
       (!category || f.merchant_type === category) &&
-      (!filters.includes('open') || f.is_accepting_orders) &&
-      (!filters.includes('fast') || f.avg_prep_time_minutes <= 25) &&
-      (!filters.includes('free') || !f.base_delivery_fee_sar) &&
-      (!filters.includes('rating') || f.rating_avg >= 4.7) &&
-      [
-        f.merchant_name_ar,
-        f.merchant_name_en,
-        f.merchant_type,
-        ...(!db ? dishes(f.branch_id).map(name) : []),
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
+      (page !== 'search' ||
+        ((!filters.includes('open') || f.is_accepting_orders) &&
+          (!filters.includes('fast') || f.avg_prep_time_minutes <= 25) &&
+          (!filters.includes('free') || !f.base_delivery_fee_sar) &&
+          (!filters.includes('rating') || f.rating_avg >= 4.7) &&
+          [
+            f.merchant_name_ar,
+            f.merchant_name_en,
+            f.merchant_type,
+            ...(!db ? dishes(f.branch_id).map(name) : []),
+          ]
+            .join(' ')
+            .toLowerCase()
+            .includes(query.trim().toLowerCase()))),
   )
 
-  if (page === 'intro')
-    return (
-      <Card>
-        <Label big>
-          {t('من حيّك إلى بابك', 'From your neighborhood to your door')}
-        </Label>
-        <Label>
-          {t(
-            'اكتشف المطاعم والمخابز والقهوة في مدينتك.',
-            'Explore local restaurants, bakeries and coffee.',
-          )}
-        </Label>
-        <Button primary on={() => go('login')}>
-          {t('ابدأ', 'Get started')}
-        </Button>
-      </Card>
+  const icons = {
+    home: '⌂',
+    search: '⌕',
+    orders: '☷',
+    wallet: '▤',
+    account: '◎',
+  }
+  const root = Object.hasOwn(tabs, page)
+  const discovery = page === 'home' || page === 'search'
+  const back = () => {
+    if (page === 'address') cancelAddress()
+    navigate(
+      page === 'store'
+        ? storeOrigin
+        : page === 'track'
+          ? 'orders'
+          : page === 'cart'
+            ? returnPage
+            : feed.length
+              ? 'home'
+              : user
+                ? 'login'
+                : 'intro',
     )
-  if (page === 'login')
-    return (
-      <Login
-        task={task}
-        done={(id) => {
-          setUser(id)
-          go(cart.length ? 'cart' : feed.length ? 'home' : 'address')
-        }}
-        guest={() => go(feed.length ? 'home' : 'address')}
-      />
+  }
+  const titles: Partial<Record<Page, string>> = {
+    login: t('دخول', 'Sign in'),
+    address: t('العنوان', 'Address'),
+    cart: s.checkout,
+    track: t('تتبع الطلب', 'Track order'),
+  }
+  const openCart = () => {
+    if (page === 'address') cancelAddress()
+    setReturnPage(page === 'address' || page === 'login' ? 'home' : page)
+    go('cart')
+  }
+  const changeQty = (line: Line, qty: number) =>
+    setCart((lines) =>
+      lines
+        .map((l) => (l === line ? { ...l, qty } : l))
+        .filter((l) => l.qty > 0),
     )
-  if (page === 'address')
-    return (
-      <Card>
-        <Label big>{t('عنوان التوصيل', 'Delivery address')}</Label>
-        <Row>
-          {cities.map(([a, e], i) => (
+  const categories = [
+    ...new Map(
+      menu.flatMap((d) =>
+        d.category ? [[d.category.id, d.category] as const] : [],
+      ),
+    ).values(),
+  ].sort((a, b) => a.sort_order - b.sort_order)
+  function content() {
+    if (page === 'intro')
+      return (
+        <Card>
+          <Label big>
+            {t('من حيّك إلى بابك', 'From your neighborhood to your door')}
+          </Label>
+          <Label>
+            {t(
+              'اكتشف المطاعم والمخابز والقهوة في مدينتك.',
+              'Explore local restaurants, bakeries and coffee.',
+            )}
+          </Label>
+          <Button primary on={() => go('login')}>
+            {t('ابدأ', 'Get started')}
+          </Button>
+        </Card>
+      )
+    if (page === 'login')
+      return (
+        <Login
+          task={task}
+          done={(id) => {
+            setUser(id)
+            go(cart.length ? 'cart' : feed.length ? 'home' : 'address')
+          }}
+          guest={() => go(feed.length ? 'home' : 'address')}
+        />
+      )
+    if (page === 'address')
+      return (
+        <Card>
+          <Label big>{t('عنوان التوصيل', 'Delivery address')}</Label>
+          <Row>
+            {cities.map(([a, e], i) => (
+              <Button
+                primary={city === i}
+                key={e}
+                on={() => {
+                  setCity(i)
+                  setPin(undefined)
+                }}
+              >
+                {t(a, e)}
+              </Button>
+            ))}
+          </Row>
+          <Label>
+            {t(
+              'نستخدم موقعك للتحقق من تغطية التوصيل',
+              'Location helps check delivery coverage',
+            )}
+          </Label>
+          <Button on={() => run(async () => setPin(await gps()))}>
+            {pin
+              ? pin.p_lat.toFixed(4) + ', ' + pin.p_lng.toFixed(4)
+              : t('استخدم موقعي', 'Use my location')}
+          </Button>
+          {!db && (
             <Button
-              primary={city === i}
-              key={e}
               on={() => {
-                setCity(i)
-                setPin(undefined)
+                setShort('ABCD1234')
+                setBuilding('1234')
+                setPostal('12345')
+                setDistrict(t('الحي', 'District'))
+                setStreet(t('الشارع', 'Street'))
               }}
             >
-              {t(a, e)}
+              {t('تعبئة عنوان تجريبي', 'Use sample address')}
             </Button>
-          ))}
-        </Row>
-        <Label>
-          {t(
-            'نستخدم موقعك للتحقق من تغطية التوصيل',
-            'Location helps check delivery coverage',
           )}
-        </Label>
-        <Button on={() => run(async () => setPin(await gps()))}>
-          {pin
-            ? pin.p_lat.toFixed(4) + ', ' + pin.p_lng.toFixed(4)
-            : t('استخدم موقعي', 'Use my location')}
-        </Button>
-        {!db && (
+          <Field
+            ltr
+            title={t('العنوان المختصر', 'Short address')}
+            value={short}
+            set={(v) => setShort(v.toUpperCase())}
+          />
+          <Field
+            title={t('الحي', 'District')}
+            value={district}
+            set={setDistrict}
+          />
+          <Field title={t('الشارع', 'Street')} value={street} set={setStreet} />
+          <Field
+            numeric
+            ltr
+            title={t('المبنى', 'Building')}
+            value={building}
+            set={setBuilding}
+          />
+          <Field
+            numeric
+            ltr
+            title={t('الرمز البريدي', 'Postal code')}
+            value={postal}
+            set={setPostal}
+          />
           <Button
-            on={() => {
-              setShort('ABCD1234')
-              setBuilding('1234')
-              setPostal('12345')
-              setDistrict(t('الحي', 'District'))
-              setStreet(t('الشارع', 'Street'))
-            }}
+            primary
+            disabled={
+              !shortAddressSchema.safeParse(short).success ||
+              !/^\d{4}$/.test(building) ||
+              !/^\d{5}$/.test(postal) ||
+              !street.trim() ||
+              !district.trim()
+            }
+            on={() => run(discover)}
           >
-            {t('تعبئة عنوان تجريبي', 'Use sample address')}
+            {t('تأكيد العنوان', 'Confirm address')}
           </Button>
-        )}
-        <Field
-          ltr
-          title={t('العنوان المختصر', 'Short address')}
-          value={short}
-          set={(v) => setShort(v.toUpperCase())}
-        />
-        <Field title={t('الحي', 'District')} value={district} set={setDistrict} />
-        <Field title={t('الشارع', 'Street')} value={street} set={setStreet} />
-        <Field
-          numeric
-          ltr
-          title={t('المبنى', 'Building')}
-          value={building}
-          set={setBuilding}
-        />
-        <Field
-          numeric
-          ltr
-          title={t('الرمز البريدي', 'Postal code')}
-          value={postal}
-          set={setPostal}
-        />
-        <Button
-          primary
-          disabled={
-            !shortAddressSchema.safeParse(short).success ||
-            !/^\d{4}$/.test(building) ||
-            !/^\d{5}$/.test(postal) ||
-            !street.trim() ||
-            !district.trim()
-          }
-          on={() => run(discover)}
-        >
-          {t('تأكيد العنوان', 'Confirm address')}
-        </Button>
-      </Card>
-    )
-  return (
-    <>
-      <Row>
-        {Object.entries(tabs).map(([key, label]) => (
-          <Button
-            key={key}
-            primary={page === key}
-            on={() => navigate(key as Page)}
-          >
-            {label}
-          </Button>
-        ))}
-      </Row>
-      <Button on={() => go('address')}>
-        {district} · {cities[city][ar ? 0 : 1]} ▾
-      </Button>
-      {page !== 'cart' && cart.length > 0 && (
-        <Button primary on={() => go('cart')}>
-          {s.cart} · {money(subtotal)}
-        </Button>
-      )}
-      {(page === 'home' || page === 'search') && (
-        <>
-          <Label big>
-            {page === 'home'
-              ? t('ماذا تشتهي اليوم؟', 'What are you craving?')
-              : s.search}
-          </Label>
-          {page === 'home' ? (
-            <Button on={() => go('search')}>{s.search} ↗</Button>
-          ) : (
-            <>
-              <Field title={s.search} value={query} set={setQuery} />
-              <Row>
+        </Card>
+      )
+    return (
+      <>
+        {(page === 'home' || page === 'search') && (
+          <>
+            <Label big>
+              {page === 'home'
+                ? t('ماذا تشتهي اليوم؟', 'What are you craving?')
+                : s.search}
+            </Label>
+            <SearchBar
+              value={query}
+              change={setQuery}
+              open={page === 'home' ? () => go('search') : undefined}
+            />
+            <Categories value={category} select={setCategory} />
+            {!db && (
+              <Card
+                style={{
+                  backgroundColor: c.accentSoft,
+                  borderColor: '#FFD6C4',
+                  padding: 12,
+                  borderRadius: 14,
+                }}
+              >
+                <Row>
+                  <Label style={{ color: c.accentDark, fontWeight: '700' }}>
+                    {t('خصم 10 ر.س على طلبك', 'Save SAR 10 on your order')}
+                  </Label>
+                  <Button
+                    size="sm"
+                    pill
+                    variant="outline"
+                    color={c.accentDark}
+                    on={() => {
+                      setVoucher('WELCOME')
+                      setPromo('WELCOME')
+                    }}
+                  >
+                    {promo === 'WELCOME' ? '✓ ' : ''}WELCOME
+                  </Button>
+                </Row>
+              </Card>
+            )}
+            {page === 'search' && (
+              <Chips>
                 {Object.entries({
                   open: t('مفتوح', 'Open'),
                   fast: t('حتى 25 دقيقة', '≤25 min'),
@@ -460,6 +555,8 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
                 }).map(([k, v]) => (
                   <Button
                     key={k}
+                    pill
+                    size="sm"
                     primary={filters.includes(k)}
                     on={() =>
                       filter(
@@ -472,91 +569,80 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
                     {v}
                   </Button>
                 ))}
-              </Row>
-            </>
-          )}
-          <Row>
-            {[...new Set(feed.map((f) => f.merchant_type))].map((k) => (
+              </Chips>
+            )}
+            {!visible.length && (
               <Button
-                primary={category === k}
-                key={k}
-                on={() => setCategory(k === category ? '' : k)}
+                on={() => {
+                  filter([])
+                  setQuery('')
+                  setCategory('')
+                }}
               >
-                {t(
-                  {
-                    restaurant: 'مطاعم',
-                    coffee: 'قهوة',
-                    bakery: 'مخابز',
-                    grocery: 'بقالة',
-                    pharmacy: 'صيدلية',
-                    sweets: 'حلويات',
-                    essentials: 'أساسيات',
-                  }[k],
-                  k,
-                )}
+                {t('لا نتائج · مسح الفلاتر', 'No matches · Reset filters')}
               </Button>
-            ))}
-          </Row>
-          {!db && (
-            <Label>
-              {t('خصم 10 ر.س بالرمز WELCOME', 'Save SAR 10 with WELCOME')}
-            </Label>
-          )}
-          {!visible.length && (
-            <Button
-              on={() => {
-                filter([])
-                setQuery('')
-                setCategory('')
-              }}
-            >
-              {t('لا نتائج · مسح الفلاتر', 'No matches · Reset filters')}
-            </Button>
-          )}
-          {visible.map((f) => (
-            <Card key={f.branch_id}>
-              <Label big>{t(f.merchant_name_ar, f.merchant_name_en)}</Label>
-              <Label muted>
-                ★ {f.rating_avg.toFixed(1)} · {f.avg_prep_time_minutes}{' '}
-                {t('دقيقة', 'min')} · {s.deliveryFee} {f.base_delivery_fee_sar}{' '}
-                {s.currency}
-              </Label>
-              <Button
-                primary
-                disabled={!f.is_accepting_orders}
-                on={() =>
+            )}
+            {visible.map((f) => (
+              <Merchant
+                key={f.branch_id}
+                shop={f}
+                onPress={() =>
                   run(async () => {
                     setMenu(
                       db
-                        ? (await api.menu(db, f.branch_id).throwOnError()).data
+                        ? await storefront(db, f.branch_id)
                         : dishes(f.branch_id),
                     )
+                    setSelectedCategory('')
+                    setStoreOrigin(page)
                     setShop(f)
                     go('store')
                   })
                 }
-              >
-                {f.is_accepting_orders
-                  ? t('عرض القائمة', 'View menu')
-                  : t('مغلق', 'Closed')}
-              </Button>
-            </Card>
-          ))}
-        </>
-      )}
-      {page === 'store' && shop && (
-        <>
-          <Label big>{t(shop.merchant_name_ar, shop.merchant_name_en)}</Label>
-          <Label>
-            {t('الحد الأدنى', 'Minimum')} {shop.min_order_sar} {s.currency}
-          </Label>
-          {menu.map((d) => (
-            <Card key={d.id}>
-              <Label>
-                {name(d)} · {d.calories ?? '—'} {t('سعرة حرارية', 'kcal')}
-              </Label>
+              />
+            ))}
+          </>
+        )}
+        {page === 'store' && shop && (
+          <>
+            <Merchant shop={shop} back={back} />
+            <Chips>
               <Button
-                on={() =>
+                size="sm"
+                pill
+                primary={!selectedCategory}
+                on={() => setSelectedCategory('')}
+              >
+                {t('الكل', 'All')}
+              </Button>
+              {categories.map((cat) => (
+                <Button
+                  key={cat.id}
+                  size="sm"
+                  pill
+                  primary={selectedCategory === cat.id}
+                  on={() => setSelectedCategory(cat.id)}
+                >
+                  {name(cat)}
+                </Button>
+              ))}
+            </Chips>
+            {!menu.length && (
+              <Label muted>
+                {t('لا توجد أصناف متاحة', 'No items available')}
+              </Label>
+            )}
+            {menu
+              .filter(
+                (d) => !selectedCategory || d.category?.id === selectedCategory,
+              )
+              .map((d) => {
+                const line = cart.find((l) => l.plain && l.dish.id === d.id)
+                const description = t(
+                  d.description_ar || d.description_en || '',
+                  d.description_en || d.description_ar || '',
+                )
+                const choose = () =>
                   run(async () => {
                     if (cart.length && cart[0].dish.branch_id !== d.branch_id)
                       throw new Notice(
@@ -567,337 +653,489 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
                       )
                     setSelected({
                       dish: d,
-                      groups: db ? await api.modifiers(db, d.id) : sizes,
+                      groups: db
+                        ? await api.modifiers(db, d.id)
+                        : d.sort_order === 0
+                          ? sizes
+                          : [],
                     })
                   })
-                }
-              >
-                ＋ {d.price_sar} {s.currency}
-              </Button>
-            </Card>
-          ))}
-          {selected && (
-            <Item
-              {...selected}
-              close={() => setSelected(undefined)}
-              add={(line) => {
-                setCart([...cart, line])
-                setSelected(undefined)
-              }}
-            />
-          )}
-        </>
-      )}
+                return (
+                  <Card
+                    key={d.id}
+                    style={{
+                      flexDirection: 'row',
+                      padding: 12,
+                      gap: 12,
+                      alignItems: 'center',
+                      borderRadius: 14,
+                    }}
+                  >
+                    <View style={{ flex: 1, gap: 4 }}>
+                      <Label
+                        lines={2}
+                        style={{ fontWeight: '700', fontSize: 16 }}
+                      >
+                        {name(d)}
+                      </Label>
+                      {!!description && (
+                        <Label lines={2} muted style={{ fontSize: 13 }}>
+                          {description}
+                        </Label>
+                      )}
+                      <Label style={{ color: c.subtleInk, fontSize: 12 }}>
+                        🔥 {d.calories ?? '—'} {t('سعرة', 'kcal')}
+                      </Label>
+                      <Row>
+                        <Label style={{ fontWeight: '800' }}>
+                          {d.price_sar.toFixed(2)} {s.currency}
+                        </Label>
+                        {line && shop.is_accepting_orders ? (
+                          <Stepper
+                            qty={line.qty}
+                            change={(n) => changeQty(line, n)}
+                          />
+                        ) : (
+                          <Button
+                            size="sm"
+                            pill
+                            disabled={!shop.is_accepting_orders || task.busy}
+                            on={choose}
+                          >
+                            ＋ {t('إضافة', 'Add')}
+                          </Button>
+                        )}
+                      </Row>
+                    </View>
+                    <RemoteImage
+                      uri={d.image_url}
+                      width={80}
+                      height={80}
+                      radius={12}
+                      style={{ borderWidth: 1, borderColor: c.edge }}
+                    />
+                  </Card>
+                )
+              })}
+            {selected && (
+              <Item
+                {...selected}
+                close={() => setSelected(undefined)}
+                add={(line) => {
+                  setCart([...cart, line])
+                  setSelected(undefined)
+                }}
+              />
+            )}
+          </>
+        )}
 
-      {page === 'cart' && (
-        <Card>
-          <Label big>{s.checkout}</Label>
-          {cart.map((l, i) => (
-            <View key={i}>
-              <Label>
-                {name(l.dish)} · {l.options.map(name).join(' + ')} ·{' '}
-                {money(cost(l))}
-              </Label>
-              <Label muted>{l.note}</Label>
+        {page === 'cart' && (
+          <>
+            <Card>
               <Row>
-                {[-1, 1].map((n) => (
+                <Label big>{s.cart}</Label>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  on={() => {
+                    setCart([])
+                    go('home')
+                  }}
+                >
+                  {t('إفراغ', 'Clear')}
+                </Button>
+              </Row>
+              {!cart.length && (
+                <Button on={back}>
+                  {t(
+                    'السلة فارغة · متابعة التسوق',
+                    'Cart empty · Continue shopping',
+                  )}
+                </Button>
+              )}
+              {cart.map((l, i) => (
+                <View
+                  key={i}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                  }}
+                >
+                  <RemoteImage
+                    uri={l.dish.image_url}
+                    width={56}
+                    height={56}
+                    radius={12}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Label style={{ fontWeight: '700' }}>{name(l.dish)}</Label>
+                    {!!l.options.length && (
+                      <Label muted>{l.options.map(name).join(' + ')}</Label>
+                    )}
+                    {!!l.note && <Label muted>{l.note}</Label>}
+                    <Row>
+                      <Label>{money(cost(l))}</Label>
+                      <Stepper qty={l.qty} change={(n) => changeQty(l, n)} />
+                    </Row>
+                  </View>
+                </View>
+              ))}
+            </Card>
+            {cart.length > 0 && (
+              <>
+                <Card>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'flex-end',
+                      gap: 8,
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Field
+                        ltr
+                        title={t('قسيمة', 'Voucher')}
+                        value={voucher}
+                        set={(v) => {
+                          setVoucher(v)
+                          setPromo('')
+                        }}
+                      />
+                    </View>
+                    <Button on={() => setPromo(voucher.trim().toUpperCase())}>
+                      {t('تطبيق', 'Apply')}
+                    </Button>
+                  </View>
+                  {!!promo && (
+                    <Label muted>
+                      {db
+                        ? t('يتم التحقق عند الطلب', 'Checked at placement')
+                        : discount
+                          ? t('تم تطبيق الخصم', 'Discount applied')
+                          : t('رمز غير صالح', 'Invalid voucher')}
+                    </Label>
+                  )}
+                  <Row>
+                    {['0', '5', '10'].map((n) => (
+                      <Button
+                        key={n}
+                        size="sm"
+                        pill
+                        primary={tip === n}
+                        on={() => setTip(n)}
+                      >
+                        {n} {s.currency}
+                      </Button>
+                    ))}
+                  </Row>
+                  <Field
+                    ltr
+                    title={t('إكرامية', 'Tip')}
+                    value={tip}
+                    set={setTip}
+                  />
+                </Card>
+                <Card>
+                  <Label style={{ fontWeight: '800' }}>
+                    {t('طريقة الدفع', 'Payment method')}
+                  </Label>
+                  <Row>
+                    {(Object.keys(payments) as (keyof typeof payments)[]).map(
+                      (p) => (
+                        <Button
+                          key={p}
+                          variant="outline"
+                          style={{
+                            width: '48%',
+                            borderWidth: 1.5,
+                            borderColor: p === payment ? c.accent : c.edge,
+                            backgroundColor:
+                              p === payment ? c.accentSoft : c.card,
+                          }}
+                          on={() => pay(p)}
+                        >
+                          {t(
+                            {
+                              card: 'بطاقة',
+                              cod: 'نقداً',
+                              wallet: 'المحفظة',
+                              mada: 'مدى',
+                              apple_pay: 'Apple Pay',
+                              stc_pay: 'STC Pay',
+                            }[p],
+                            payments[p],
+                          )}
+                        </Button>
+                      ),
+                    )}
+                  </Row>
+                </Card>
+                <Card>
+                  {[
+                    [s.subtotal, subtotal],
+                    [t('خصم', 'Discount'), discount],
+                    [s.deliveryFee, fee],
+                    [s.serviceFee, 0],
+                    [s.vat + ' 15%', totals.vat],
+                    [t('إكرامية', 'Tip'), tipOk ? sarToHalalas(tip) : 0],
+                  ].map(([key, n]) => (
+                    <Row key={key}>
+                      <Label>{key}</Label>
+                      <Label>{money(Number(n))}</Label>
+                    </Row>
+                  ))}
+                  <Divider />
+                  <Row>
+                    <Label style={{ fontSize: 18, fontWeight: '800' }}>
+                      {s.total}
+                    </Label>
+                    <Label style={{ fontSize: 18, fontWeight: '800' }}>
+                      {money(totals.total)}
+                    </Label>
+                  </Row>
+                  <Label muted>
+                    {t(
+                      'تقديري · يحدد المتجر الرسوم النهائية عند التأكيد',
+                      'Estimate · final fees calculated at placement',
+                    )}
+                  </Label>
+                  {db && !['cod', 'wallet'].includes(payment) && (
+                    <Label>
+                      {t(
+                        'سيبقى الطلب بانتظار الدفع الإلكتروني',
+                        'Order will remain pending external payment',
+                      )}
+                    </Label>
+                  )}
                   <Button
-                    key={n}
-                    disabled={n === 1 && l.qty === 99}
+                    primary
+                    size="lg"
+                    disabled={!tipOk || task.busy}
+                    on={() => run(checkout)}
+                  >
+                    {logged ? s.placeOrder : t('تسجيل الدخول', 'Sign in')}
+                  </Button>
+                </Card>
+              </>
+            )}
+          </>
+        )}
+        {page === 'track' && active && (
+          <Card>
+            <Label big>#{active.order_number}</Label>
+            <Label>
+              {statuses[active.status][ar ? 0 : 1]} ·{' '}
+              {active.estimated_delivery_at &&
+                new Date(active.estimated_delivery_at).toLocaleTimeString(
+                  'en-GB',
+                )}
+            </Label>
+            {!!deliveryCode && active.status === 'arriving' && (
+              <Label>
+                {t('رمز التسليم', 'Delivery PIN')} · {deliveryCode}
+              </Label>
+            )}
+            {location && (
+              <>
+                <Label>
+                  {t('آخر تحديث', 'Last update')}{' '}
+                  {new Date(location.recorded_at).toLocaleTimeString('en-GB')}
+                </Label>
+                {coordinates(location.location) ? (
+                  <Button
                     on={() =>
-                      setCart(
-                        cart
-                          .map((v, j) =>
-                            j === i ? { ...v, qty: v.qty + n } : v,
-                          )
-                          .filter((v) => v.qty),
+                      Linking.openURL(
+                        'https://maps.google.com/?q=' +
+                          coordinates(location.location),
                       )
                     }
                   >
-                    {n < 0 ? '−' : '＋'}
+                    {t('موقع المندوب', 'Courier map')}
                   </Button>
-                ))}
-                <Label>× {l.qty}</Label>
-              </Row>
-            </View>
-          ))}
-          {cart.length > 0 && (
-            <>
-              <Field ltr title={t('قسيمة', 'Voucher')} value={promo} set={setPromo} />
-              <Field ltr title={t('إكرامية', 'Tip')} value={tip} set={setTip} />
-              <Row>
-                {(Object.keys(payments) as (keyof typeof payments)[]).map(
-                  (p) => (
-                    <Button key={p} primary={p === payment} on={() => pay(p)}>
-                      {t(
-                        {
-                          card: 'بطاقة',
-                          cod: 'نقداً',
-                          wallet: 'المحفظة',
-                          mada: 'مدى',
-                          apple_pay: 'Apple Pay',
-                          stc_pay: 'STC Pay',
-                        }[p],
-                        payments[p],
-                      )}
-                    </Button>
-                  ),
-                )}
-              </Row>
-              <Label muted>
-                {t(
-                  'تقديري · يحدد المتجر الرسوم النهائية عند التأكيد',
-                  'Estimate · final fees calculated at placement',
-                )}
-              </Label>
-              {[
-                [s.subtotal, subtotal],
-                [t('خصم', 'Discount'), discount],
-                [s.deliveryFee, fee],
-                [s.serviceFee, 0],
-                [s.vat + ' 15%', totals.vat],
-                [s.total, totals.total],
-              ].map(([key, n]) => (
-                <Row key={key}>
-                  <Label>{key}</Label>
-                  <Label>{money(Number(n))}</Label>
-                </Row>
-              ))}
-              {db && !['cod', 'wallet'].includes(payment) && (
-                <Label>
-                  {t(
-                    'سيبقى الطلب بانتظار الدفع الإلكتروني',
-                    'Order will remain pending external payment',
-                  )}
-                </Label>
-              )}
+                ) : null}
+              </>
+            )}
+            {!db && active.status !== 'delivered' && (
               <Button
                 primary
-                disabled={!tipOk || task.busy}
-                on={() => run(checkout)}
-              >
-                {logged ? s.placeOrder : t('تسجيل الدخول', 'Sign in')}
-              </Button>
-              <Button
                 on={() => {
-                  setCart([])
-                  go('home')
+                  const steps = Object.keys(statuses) as api.Order['status'][]
+                  const next = {
+                    ...active,
+                    status: steps[steps.indexOf(active.status) + 1],
+                  }
+                  setActive(next)
+                  setHistory(history.map((o) => (o.id === next.id ? next : o)))
                 }}
               >
-                {t('إفراغ السلة', 'Clear cart')}
+                {t('محاكاة الخطوة التالية', 'Simulate next step')}
               </Button>
-            </>
-          )}
-        </Card>
-      )}
-      {page === 'track' && active && (
-        <Card>
-          <Label big>#{active.order_number}</Label>
-          <Label>
-            {statuses[active.status][ar ? 0 : 1]} ·{' '}
-            {active.estimated_delivery_at &&
-              new Date(active.estimated_delivery_at).toLocaleTimeString(
-                'en-GB',
-              )}
-          </Label>
-          {!!deliveryCode && active.status === 'arriving' && (
+            )}
             <Label>
-              {t('رمز التسليم', 'Delivery PIN')} · {deliveryCode}
+              {s.total} · {active.total_sar.toFixed(2)} {s.currency}
             </Label>
-          )}
-          {location && (
-            <>
-              <Label>
-                {t('آخر تحديث', 'Last update')}{' '}
-                {new Date(location.recorded_at).toLocaleTimeString('en-GB')}
-              </Label>
-              {coordinates(location.location) ? (
+            <Label>
+              {s.vat} 15% · {active.vat_amount_sar.toFixed(2)} {s.currency}
+            </Label>
+            <Label>
+              {t('الرقم الضريبي', 'VAT number')} ·{' '}
+              {db ? vatNumber : '300000000000003'}
+            </Label>
+            {active.zatca_qr_tlv_base64 && (
+              <View
+                style={{
+                  alignSelf: 'center',
+                  padding: 14,
+                  backgroundColor: 'white',
+                }}
+              >
+                <QRCode size={180} value={active.zatca_qr_tlv_base64} />
+              </View>
+            )}
+          </Card>
+        )}
+        {page === 'orders' && (
+          <>
+            <Button
+              on={() => (logged ? run(() => loadAccount(user)) : go('login'))}
+            >
+              {logged
+                ? t('تحديث الطلبات', 'Refresh orders')
+                : t('تسجيل الدخول', 'Sign in')}
+            </Button>
+            {history.map((o) => (
+              <Card key={o.id}>
+                <Label big>
+                  #{o.order_number} · {o.total_sar} {s.currency}
+                </Label>
                 <Button
+                  on={() => {
+                    setActive(o)
+                    go('track')
+                  }}
+                >
+                  {statuses[o.status][ar ? 0 : 1]} ↗
+                </Button>
+                <Button
+                  disabled={!!cart.length}
                   on={() =>
-                    Linking.openURL(
-                      'https://maps.google.com/?q=' +
-                        coordinates(location.location),
-                    )
+                    run(async () => {
+                      if (!feed.some((f) => f.branch_id === o.branch_id))
+                        throw new Notice(
+                          t('المتجر غير متاح', 'Store unavailable'),
+                        )
+                      setCart(db ? await rebuild(db, o) : (o.lines ?? []))
+                      setReturnPage('orders')
+                      go('cart')
+                    })
                   }
                 >
-                  {t('موقع المندوب', 'Courier map')}
+                  {t('إعادة الطلب', 'Reorder')}
                 </Button>
-              ) : null}
-            </>
-          )}
-          {!db && active.status !== 'delivered' && (
-            <Button
-              primary
-              on={() => {
-                const steps = Object.keys(statuses) as api.Order['status'][]
-                const next = {
-                  ...active,
-                  status: steps[steps.indexOf(active.status) + 1],
-                }
-                setActive(next)
-                setHistory(history.map((o) => (o.id === next.id ? next : o)))
-              }}
-            >
-              {t('محاكاة الخطوة التالية', 'Simulate next step')}
-            </Button>
-          )}
-          <Label>
-            {s.total} · {active.total_sar.toFixed(2)} {s.currency}
-          </Label>
-          <Label>
-            {s.vat} 15% · {active.vat_amount_sar.toFixed(2)} {s.currency}
-          </Label>
-          <Label>
-            {t('الرقم الضريبي', 'VAT number')} ·{' '}
-            {db ? vatNumber : '300000000000003'}
-          </Label>
-          {active.zatca_qr_tlv_base64 && (
-            <View
-              style={{
-                alignSelf: 'center',
-                padding: 14,
-                backgroundColor: 'white',
-              }}
-            >
-              <QRCode size={180} value={active.zatca_qr_tlv_base64} />
-            </View>
-          )}
-        </Card>
-      )}
-      {page === 'orders' && (
-        <>
-          <Button
-            on={() => (logged ? run(() => loadAccount(user)) : go('login'))}
-          >
-            {logged
-              ? t('تحديث الطلبات', 'Refresh orders')
-              : t('تسجيل الدخول', 'Sign in')}
-          </Button>
-          {history.map((o) => (
-            <Card key={o.id}>
-              <Label big>
-                #{o.order_number} · {o.total_sar} {s.currency}
-              </Label>
+                {o.status === 'delivered' &&
+                  (ratings[o.id] ? (
+                    <Label>★ {ratings[o.id].join(' / ')}</Label>
+                  ) : (
+                    <>
+                      {[t('المتجر', 'Store'), t('المندوب', 'Rider')].map(
+                        (label, i) => (
+                          <Row key={label}>
+                            <Label>{label}</Label>
+                            {[1, 2, 3, 4, 5].map((n) => (
+                              <Button
+                                key={n}
+                                primary={stars[i] === n}
+                                on={() =>
+                                  rate(stars.map((v, j) => (i === j ? n : v)))
+                                }
+                              >
+                                {n}
+                              </Button>
+                            ))}
+                          </Row>
+                        ),
+                      )}
+                      <Button
+                        on={() =>
+                          run(async () => {
+                            if (db) {
+                              const delivery = await db
+                                .from('deliveries')
+                                .select('rider_id')
+                                .eq('order_id', o.id)
+                                .single()
+                                .throwOnError()
+                              await db
+                                .from('reviews')
+                                .insert({
+                                  order_id: o.id,
+                                  customer_id: user,
+                                  merchant_id: o.merchant_id,
+                                  branch_id: o.branch_id,
+                                  rider_id: delivery.data.rider_id,
+                                  merchant_rating: stars[0],
+                                  rider_rating: stars[1],
+                                })
+                                .throwOnError()
+                            }
+                            setRatings({ ...ratings, [o.id]: stars })
+                          })
+                        }
+                      >
+                        {t('إرسال التقييم', 'Rate order')}
+                      </Button>
+                    </>
+                  ))}
+              </Card>
+            ))}
+          </>
+        )}
+        {page === 'wallet' && (
+          <Card>
+            <Label big>
+              {tabs.wallet} · {balance.toFixed(2)} {s.currency}
+            </Label>
+            {!db && (
               <Button
                 on={() => {
-                  setActive(o)
-                  go('track')
+                  setPromo('WELCOME')
+                  setVoucher('WELCOME')
+                  go(cart.length ? 'cart' : 'home')
                 }}
               >
-                {statuses[o.status][ar ? 0 : 1]} ↗
+                WELCOME · −10 {s.currency}
               </Button>
-              <Button
-                disabled={!!cart.length}
-                on={() =>
-                  run(async () => {
-                    if (!feed.some((f) => f.branch_id === o.branch_id))
-                      throw new Notice(
-                        t('المتجر غير متاح', 'Store unavailable'),
-                      )
-                    setCart(db ? await rebuild(db, o) : (o.lines ?? []))
-                    go('cart')
-                  })
-                }
-              >
-                {t('إعادة الطلب', 'Reorder')}
-              </Button>
-              {o.status === 'delivered' &&
-                (ratings[o.id] ? (
-                  <Label>★ {ratings[o.id].join(' / ')}</Label>
-                ) : (
-                  <>
-                    {[t('المتجر', 'Store'), t('المندوب', 'Rider')].map(
-                      (label, i) => (
-                        <Row key={label}>
-                          <Label>{label}</Label>
-                          {[1, 2, 3, 4, 5].map((n) => (
-                            <Button
-                              key={n}
-                              primary={stars[i] === n}
-                              on={() =>
-                                rate(stars.map((v, j) => (i === j ? n : v)))
-                              }
-                            >
-                              {n}
-                            </Button>
-                          ))}
-                        </Row>
-                      ),
-                    )}
-                    <Button
-                      on={() =>
-                        run(async () => {
-                          if (db) {
-                            const delivery = await db
-                              .from('deliveries')
-                              .select('rider_id')
-                              .eq('order_id', o.id)
-                              .single()
-                              .throwOnError()
-                            await db
-                              .from('reviews')
-                              .insert({
-                                order_id: o.id,
-                                customer_id: user,
-                                merchant_id: o.merchant_id,
-                                branch_id: o.branch_id,
-                                rider_id: delivery.data.rider_id,
-                                merchant_rating: stars[0],
-                                rider_rating: stars[1],
-                              })
-                              .throwOnError()
-                          }
-                          setRatings({ ...ratings, [o.id]: stars })
-                        })
-                      }
-                    >
-                      {t('إرسال التقييم', 'Rate order')}
-                    </Button>
-                  </>
-                ))}
-            </Card>
-          ))}
-        </>
-      )}
-      {page === 'wallet' && (
-        <Card>
-          <Label big>
-            {tabs.wallet} · {balance.toFixed(2)} {s.currency}
-          </Label>
-          {!db && (
-            <Button
-              on={() => {
-                setPromo('WELCOME')
-                go(cart.length ? 'cart' : 'home')
+            )}
+            <Field
+              ltr
+              title={t('رمز القسيمة', 'Voucher code')}
+              value={voucher}
+              set={(v) => {
+                setVoucher(v)
+                setPromo(v.trim().toUpperCase())
               }}
-            >
-              WELCOME · −10 {s.currency}
+            />
+          </Card>
+        )}
+        {page === 'account' && (
+          <Card>
+            <Label big>{s.account}</Label>
+            <Label>
+              {t('غيّر اللغة من أعلى الشاشة', 'Switch languages at the top')}
+            </Label>
+            <Button on={() => go('address')}>
+              {short} · {street}
             </Button>
-          )}
-          <Field
-            ltr
-            title={t('رمز القسيمة', 'Voucher code')}
-            value={promo}
-            set={setPromo}
-          />
-        </Card>
-      )}
-      {page === 'account' && (
-        <Card>
-          <Label big>{s.account}</Label>
-          <Label>
-            {t('غيّر اللغة من أعلى الشاشة', 'Switch languages at the top')}
-          </Label>
-          <Button on={() => go('address')}>
-            {short} · {street}
-          </Button>
-          <Button
-            on={() =>
-              run(async () => {
-                if (db && user) await db.auth.signOut()
-                setUser('')
-                setHistory([])
+            <Button
+              on={() =>
+                run(async () => {
+                  if (db && user) await db.auth.signOut()
+                  setUser('')
+                  setHistory([])
                   setPin(undefined)
+                  confirmed.current = null
                   setFeed([])
                   setShort('')
                   setDistrict('')
@@ -906,20 +1144,92 @@ function Customer({ task }: { task: ReturnType<typeof useTask> }) {
                   setBuilding('')
                   setRatings({})
                   setPromo('')
+                  setVoucher('')
                   setTip('0')
-                setCart([])
-                setActive(undefined)
-                setBalance(db ? 0 : 120)
-                go('login')
-              })
-            }
+                  setCart([])
+                  setActive(undefined)
+                  setBalance(db ? 0 : 120)
+                  go('login')
+                })
+              }
+            >
+              {logged
+                ? t('تسجيل الخروج', 'Sign out')
+                : t('تسجيل الدخول', 'Sign in')}
+            </Button>
+          </Card>
+        )}
+      </>
+    )
+  }
+  return (
+    <Shell
+      task={task}
+      screenKey={page}
+      headerSlot={
+        discovery ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => go('address')}
+            style={{
+              minHeight: 40,
+              borderRadius: 9999,
+              backgroundColor: c.accentSoft,
+              paddingHorizontal: 12,
+              alignItems: 'center',
+              gap: 3,
+              flexDirection: 'row',
+            }}
           >
-            {logged
-              ? t('تسجيل الخروج', 'Sign out')
-              : t('تسجيل الدخول', 'Sign in')}
+            <Label style={{ fontSize: 12 }}>📍</Label>
+            <Label
+              lines={1}
+              style={{
+                flex: 1,
+                fontSize: 13,
+                fontWeight: '700',
+                color: c.accentDark,
+              }}
+            >
+              {t('التوصيل إلى: ', 'Deliver to: ')}
+              {district || t('حدد الحي', 'District')} ·{' '}
+              {cities[city][ar ? 0 : 1]}
+            </Label>
+            <Label>▾</Label>
+          </Pressable>
+        ) : titles[page] ? (
+          <Button pill size="sm" variant="ghost" on={back}>
+            {ar ? '→' : '←'} {titles[page]}
           </Button>
-        </Card>
-      )}
-    </>
+        ) : null
+      }
+      bottomNav={
+        root && (
+          <BottomNav
+            active={page}
+            items={(Object.keys(tabs) as (keyof typeof tabs)[]).map((key) => ({
+              key,
+              label: tabs[key],
+              icon: icons[key],
+            }))}
+            onSelect={navigate}
+          />
+        )
+      }
+      stickyBar={
+        cart.length > 0 &&
+        page !== 'cart' &&
+        page !== 'track' && (
+          <StickyBar
+            badge={cart.reduce((n, l) => n + l.qty, 0)}
+            label={t('عرض السلة', 'View cart')}
+            meta={money(subtotal)}
+            onPress={openCart}
+          />
+        )
+      }
+    >
+      {content()}
+    </Shell>
   )
 }
