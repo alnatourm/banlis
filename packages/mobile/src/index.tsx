@@ -23,7 +23,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Location from 'expo-location'
 import { createBanlisClient } from '@banlis/api-client'
 import { banlisTheme, darkColors } from '@banlis/ui'
-import { localize, type Locale } from '@banlis/shared'
+import { isStagingEnv, localize, normalizeSaudiPhone, type Locale } from '@banlis/shared'
 
 import { storage } from './storage'
 
@@ -42,6 +42,7 @@ export const db =
         },
       })
     : null
+export const isStaging = isStagingEnv(process.env.EXPO_PUBLIC_ENV, Boolean(db))
 export function useMobileSession(
   demoUser = '',
   onLogout?: (id: string) => Promise<void>,
@@ -702,10 +703,12 @@ export function Login({
   done,
   guest,
   task,
+  testPhone,
 }: {
   done?: (id: string) => void
   guest?: () => void
   task: ReturnType<typeof useTask>
+  testPhone?: string
 }) {
   const { t } = useTheme()
   const [phone, setPhone] = useState(''),
@@ -717,7 +720,7 @@ export function Login({
     const id = setTimeout(() => setLeft(left - 1), 1000)
     return () => clearTimeout(id)
   }, [left])
-  const number = '+966' + phone.replace(/^0/, '')
+  const number = normalizeSaudiPhone(phone)
   function send() {
     return task.run(async () => {
       if (!/^\+9665\d{8}$/.test(number))
@@ -743,6 +746,11 @@ export function Login({
           <Button primary on={send}>
             {t('إرسال رمز التحقق', 'Send verification code')}
           </Button>
+          {isStaging && testPhone && (
+            <Button on={() => setPhone(testPhone)}>
+              {t('تعبئة رقم تجريبي', 'Use test phone')}
+            </Button>
+          )}
         </>
       ) : (
         <>
@@ -774,6 +782,11 @@ export function Login({
           >
             {t('تحقق', 'Verify')}
           </Button>
+          {isStaging && (
+            <Button on={() => setCode('123456')}>
+              {t('إدخال رمز الاختبار 123456', 'Use test code 123456')}
+            </Button>
+          )}
           <Button disabled={left > 0} on={send}>
             {t('إعادة الإرسال', 'Resend')} {left || ''}
           </Button>

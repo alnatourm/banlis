@@ -19,6 +19,7 @@ import {
   useTask,
   useMobileSession,
   db,
+  isStaging,
   gps,
   point,
   Notice,
@@ -423,13 +424,13 @@ function Customer({
             : feed.length
               ? 'home'
               : user
-                ? 'login'
+                ? 'address'
                 : 'intro',
     )
   }
   const titles: Partial<Record<Page, string>> = {
     login: t('دخول', 'Sign in'),
-    address: t('العنوان', 'Address'),
+    ...(feed.length || !user ? { address: t('العنوان', 'Address') } : {}),
     cart: s.checkout,
     track: t('تتبع الطلب', 'Track order'),
   }
@@ -474,8 +475,13 @@ function Customer({
       return (
         <Login
           task={task}
+          testPhone="500000101"
           done={(id) => {
-            if (db) return
+            if (db) {
+              if (user === id)
+                go(cart.length ? 'cart' : feed.length ? 'home' : 'address')
+              return
+            }
             setDemo(id)
             go(cart.length ? 'cart' : feed.length ? 'home' : 'address')
           }}
@@ -511,14 +517,16 @@ function Customer({
               ? pin.p_lat.toFixed(4) + ', ' + pin.p_lng.toFixed(4)
               : t('استخدم موقعي', 'Use my location')}
           </Button>
-          {!db && (
+          {isStaging && (
             <Button
               on={() => {
-                setShort('ABCD1234')
-                setBuilding('1234')
-                setPostal('12345')
-                setDistrict(t('الحي', 'District'))
-                setStreet(t('الشارع', 'Street'))
+                const [, , p_lat, p_lng] = cities[city]
+                setPin({ p_lat, p_lng })
+                setShort('RNAD2471')
+                setBuilding('2471')
+                setPostal('13524')
+                setDistrict(t('الملقا', 'Al Malqa'))
+                setStreet(t('طريق أنس بن مالك', 'Anas Ibn Malik Rd'))
               }}
             >
               {t('تعبئة عنوان تجريبي', 'Use sample address')}
@@ -572,6 +580,25 @@ function Customer({
           >
             {t('تأكيد العنوان', 'Confirm address')}
           </Button>
+          {logged && !feed.length && (
+            <Button
+              variant="ghost"
+              on={() =>
+                run(async () => {
+                  if (db) {
+                    const { error } = await db.auth.signOut({ scope: 'local' })
+                    if (error) throw error
+                    await clearAddress(user)
+                    return
+                  }
+                  setDemo('')
+                  go('login')
+                })
+              }
+            >
+              {t('تسجيل الخروج', 'Sign out')}
+            </Button>
+          )}
         </Card>
       )
     return (

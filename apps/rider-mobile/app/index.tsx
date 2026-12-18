@@ -14,6 +14,7 @@ import {
   Field,
   useTheme,
   db,
+  isStaging,
   gps,
   point,
   Login,
@@ -42,7 +43,7 @@ export default function App() {
         <Rider key={user} user={user} task={task} />
       ) : (
         <Shell dark task={task}>
-          {user === undefined ? <ActivityIndicator /> : <Login task={task} />}
+          {user === undefined ? <ActivityIndicator /> : <Login task={task} testPhone="500000301" />}
         </Shell>
       )}
     </MobileTheme>
@@ -207,9 +208,19 @@ function Rider({
           throw new Notice(
             t('الحساب بانتظار التفعيل', 'Rider approval required'),
           )
-        const pin = await gps()
-        const zone = (await api.checkDeliveryZone(db, pin).throwOnError())
+        let pin: api.Coordinates
+        try {
+          pin = await gps()
+        } catch (err) {
+          if (!isStaging) throw err
+          pin = { p_lat: 24.7136, p_lng: 46.6753 }
+        }
+        let zone = (await api.checkDeliveryZone(db, pin).throwOnError())
           .data[0]
+        if (!zone && isStaging) {
+          pin = { p_lat: 24.7136, p_lng: 46.6753 }
+          zone = (await api.checkDeliveryZone(db, pin).throwOnError()).data[0]
+        }
         if (!zone)
           throw new Notice(t('خارج نطاق الخدمة', 'Outside service area'))
         setZone(t(zone.zone_name_ar, zone.zone_name_en))
