@@ -60,47 +60,63 @@ BEGIN
         VALUES
             ('10000000-0000-4000-8000-000000000101', '00000000-0000-0000-0000-000000000000',
              'authenticated', 'authenticated', 'noura.customer@banlis.demo.sa', '',
-             now(), '+966500000101', now(), '', '', '', '',
+             now(), '966500000101', now(), '', '', '', '',
              '{"provider":"email","providers":["email"]}'::jsonb,
              '{"role":"customer","preferred_language":"ar","full_name_ar":"نورة القحطاني","full_name_en":"Noura Al-Qahtani"}'::jsonb,
              now(), now()),
             ('10000000-0000-4000-8000-000000000201', '00000000-0000-0000-0000-000000000000',
              'authenticated', 'authenticated', 'fahad.merchant@banlis.demo.sa', '',
-             now(), '+966500000201', now(), '', '', '', '',
+             now(), '966500000201', now(), '', '', '', '',
              '{"provider":"email","providers":["email"]}'::jsonb,
              '{"role":"merchant_owner","preferred_language":"ar","full_name_ar":"فهد الدوسري","full_name_en":"Fahad Al-Dosari"}'::jsonb,
              now(), now()),
             ('10000000-0000-4000-8000-000000000202', '00000000-0000-0000-0000-000000000000',
              'authenticated', 'authenticated', 'tariq.merchant@banlis.demo.sa', '',
-             now(), '+966500000202', now(), '', '', '', '',
+             now(), '966500000202', now(), '', '', '', '',
              '{"provider":"email","providers":["email"]}'::jsonb,
              '{"role":"merchant_owner","preferred_language":"ar","full_name_ar":"طارق الحربي","full_name_en":"Tariq Al-Harbi"}'::jsonb,
              now(), now()),
             ('10000000-0000-4000-8000-000000000203', '00000000-0000-0000-0000-000000000000',
              'authenticated', 'authenticated', 'khalid.merchant@banlis.demo.sa', '',
-             now(), '+966500000203', now(), '', '', '', '',
+             now(), '966500000203', now(), '', '', '', '',
              '{"provider":"email","providers":["email"]}'::jsonb,
              '{"role":"merchant_owner","preferred_language":"ar","full_name_ar":"خالد السبيعي","full_name_en":"Khalid Al-Subaie"}'::jsonb,
              now(), now()),
             ('10000000-0000-4000-8000-000000000301', '00000000-0000-0000-0000-000000000000',
              'authenticated', 'authenticated', 'sultan.rider@banlis.demo.sa', '',
-             now(), '+966500000301', now(), '', '', '', '',
+             now(), '966500000301', now(), '', '', '', '',
              '{"provider":"email","providers":["email"]}'::jsonb,
              '{"role":"rider","preferred_language":"ar","full_name_ar":"سلطان العتيبي","full_name_en":"Sultan Al-Otaibi"}'::jsonb,
              now(), now()),
             ('10000000-0000-4000-8000-000000000302', '00000000-0000-0000-0000-000000000000',
              'authenticated', 'authenticated', 'omar.rider@banlis.demo.sa', '',
-             now(), '+966500000302', now(), '', '', '', '',
+             now(), '966500000302', now(), '', '', '', '',
              '{"provider":"email","providers":["email"]}'::jsonb,
              '{"role":"rider","preferred_language":"ar","full_name_ar":"عمر الزهراني","full_name_en":"Omar Al-Zahrani"}'::jsonb,
              now(), now()),
             ('10000000-0000-4000-8000-000000000303', '00000000-0000-0000-0000-000000000000',
              'authenticated', 'authenticated', 'yasser.rider@banlis.demo.sa', '',
-             now(), '+966500000303', now(), '', '', '', '',
+             now(), '966500000303', now(), '', '', '', '',
              '{"provider":"email","providers":["email"]}'::jsonb,
              '{"role":"rider","preferred_language":"ar","full_name_ar":"ياسر الغامدي","full_name_en":"Yasser Al-Ghamdi"}'::jsonb,
              now(), now())
         ON CONFLICT (id) DO NOTHING;
+
+        -- Normalize any existing seeded auth.users.phone values that still have a leading '+'
+        -- (Supabase GoTrue stores and queries auth.users.phone without '+', e.g. '966500000101')
+        UPDATE auth.users
+        SET phone = regexp_replace(phone, '^\+', ''),
+            updated_at = now()
+        WHERE id IN (
+            '10000000-0000-4000-8000-000000000101'::uuid,
+            '10000000-0000-4000-8000-000000000201'::uuid,
+            '10000000-0000-4000-8000-000000000202'::uuid,
+            '10000000-0000-4000-8000-000000000203'::uuid,
+            '10000000-0000-4000-8000-000000000301'::uuid,
+            '10000000-0000-4000-8000-000000000302'::uuid,
+            '10000000-0000-4000-8000-000000000303'::uuid
+        )
+          AND phone ~ '^\+';
     END IF;
 END $$;
 
