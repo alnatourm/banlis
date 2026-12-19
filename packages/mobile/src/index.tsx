@@ -25,6 +25,7 @@ import { createBanlisClient } from '@banlis/api-client'
 import { banlisTheme, darkColors } from '@banlis/ui'
 import { isStagingEnv, localize, normalizeSaudiPhone, type Locale } from '@banlis/shared'
 
+import { quickLogin } from './quickLogin'
 import { storage } from './storage'
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL
@@ -720,6 +721,7 @@ export function Login({
     const id = setTimeout(() => setLeft(left - 1), 1000)
     return () => clearTimeout(id)
   }, [left])
+  const allowTest = isStaging && process.env.EXPO_PUBLIC_ENV !== 'production'
   const number = normalizeSaudiPhone(phone)
   function send() {
     return task.run(async () => {
@@ -746,10 +748,23 @@ export function Login({
           <Button primary on={send}>
             {t('إرسال رمز التحقق', 'Send verification code')}
           </Button>
-          {isStaging && testPhone && (
-            <Button on={() => setPhone(testPhone)}>
-              {t('تعبئة رقم تجريبي', 'Use test phone')}
-            </Button>
+          {allowTest && testPhone && (
+            <>
+              <Button
+                disabled={task.busy}
+                on={() =>
+                  task.run(async () => {
+                    const id = await quickLogin(allowTest, testPhone, db?.auth)
+                    done?.(id)
+                  })
+                }
+              >
+                {t('دخول تجريبي فوري', 'Quick fake sign-in')}
+              </Button>
+              <Button on={() => setPhone(testPhone)}>
+                {t('تعبئة رقم تجريبي', 'Use test phone')}
+              </Button>
+            </>
           )}
         </>
       ) : (
@@ -782,7 +797,7 @@ export function Login({
           >
             {t('تحقق', 'Verify')}
           </Button>
-          {isStaging && (
+          {allowTest && (
             <Button on={() => setCode('123456')}>
               {t('إدخال رمز الاختبار 123456', 'Use test code 123456')}
             </Button>
@@ -800,7 +815,7 @@ export function Login({
           </Button>
         </>
       )}
-      {!db && (
+      {allowTest && !db && (
         <Button on={() => done?.('demo')}>
           {t('بدء التجربة بدون رسالة', 'Try demo without SMS')}
         </Button>

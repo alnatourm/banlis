@@ -1,5 +1,6 @@
+import { addressBack, afterLogin, entryPage, loginDestination } from '../navigation'
 import { coordinates } from '@banlis/mobile/geo'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { ActivityIndicator, Pressable, View, Linking } from 'react-native'
 import QRCode from 'react-native-qrcode-svg'
 import {
@@ -73,6 +74,7 @@ type Page =
   | 'account'
 export default function App() {
   const task = useTask()
+  const [demoGeneration, resetDemo] = useState(0)
   const { user, generation } = useMobileSession('', clearAddress)
   return (
     <MobileTheme>
@@ -81,7 +83,13 @@ export default function App() {
           <ActivityIndicator />
         </Shell>
       ) : (
-        <Customer key={generation} task={task} account={user} />
+        <Customer
+          key={generation + demoGeneration}
+          task={task}
+          account={user}
+          initialPage={entryPage(user, generation + demoGeneration)}
+          onDemoLogout={() => resetDemo((n) => n + 1)}
+        />
       )}
     </MobileTheme>
   )
@@ -89,14 +97,18 @@ export default function App() {
 function Customer({
   task,
   account,
+  initialPage,
+  onDemoLogout,
 }: {
+  initialPage: Page
+  onDemoLogout: () => void
   account: string
   task: ReturnType<typeof useTask>
 }) {
   const c = useTheme(),
     { t, ar, strings: s } = c,
     { run } = task
-  const [page, go] = useState<Page>(account ? 'restoring' : 'intro'),
+  const [page, go] = useState<Page>(initialPage),
     [returnPage, setReturnPage] = useState<Page>('home'),
     [storeOrigin, setStoreOrigin] = useState<Page>('home'),
     [selectedCategory, setSelectedCategory] = useState(''),
@@ -146,7 +158,7 @@ function Customer({
   const user = db ? account : demo
   const logged = !!user
   const address = { city, pin, short, building, postal, district, street }
-  const confirmed = useRef<typeof address | null>(null)
+  const [confirmed, setConfirmed] = useState<typeof address | null>(null)
   function navigate(next: Page) {
     task.setError('')
     go(next)
@@ -178,10 +190,10 @@ function Customer({
     })
     if (!db) return
     async function restore() {
-      const guest = confirmed.current
+      const guest = confirmed
       if (guest?.pin) {
         // Keep a guest's confirmed delivery point and cart after OTP login.
-        go(cart.length ? 'cart' : 'home')
+        go(afterLogin(true, cart.length))
         await saveAddress(user, { ...guest, pin: guest.pin })
         return
       }
@@ -197,11 +209,13 @@ function Customer({
       setBuilding(saved.building)
       setPostal(saved.postal)
       await discover(saved.pin, saved.city)
-      if (live) confirmed.current = saved
+      if (!live) return
+      setConfirmed(saved)
+      navigate('home')
     }
     void restore().catch((error) => {
       if (!live) return
-      if (!confirmed.current) go('address')
+      if (!confirmed) go('address')
       task.setError(
         error instanceof Notice
           ? error.message
@@ -280,7 +294,7 @@ function Customer({
     }
   }, [rider])
   function cancelAddress() {
-    const saved = confirmed.current
+    const saved = confirmed
     if (!saved) return
     setCity(saved.city)
     setPin(saved.pin)
@@ -309,7 +323,6 @@ function Customer({
       setZone(zone.city_id)
       setFeed(nearby.data)
     } else setFeed(shops)
-    navigate('home')
   }
   async function checkout() {
     if (!user) return navigate('login')
@@ -412,25 +425,30 @@ function Customer({
   }
   const root = Object.hasOwn(tabs, page)
   const discovery = page === 'home' || page === 'search'
+  const hasAddress = !!confirmed
+  const addressTarget = addressBack(logged, hasAddress)
   const back = () => {
-    if (page === 'address') cancelAddress()
-    navigate(
-      page === 'store'
-        ? storeOrigin
-        : page === 'track'
-          ? 'orders'
-          : page === 'cart'
-            ? returnPage
-            : feed.length
-              ? 'home'
-              : user
-                ? 'address'
-                : 'intro',
-    )
+    if (page === 'address') {
+      if (!addressTarget) return
+      cancelAddress()
+      return navigate(addressTarget)
+    }
+    if (page === 'store') return navigate(storeOrigin)
+    if (page === 'track') return navigate('orders')
+    if (page === 'cart') return navigate(returnPage)
+    navigate(hasAddress ? 'home' : logged ? 'address' : 'intro')
   }
+  const signOut = () =>
+    run(async () => {
+      if (!user) return navigate('login')
+      if (!db) return onDemoLogout()
+      // useMobileSession clears the address and remounts on logout.
+      const { error } = await db.auth.signOut({ scope: 'local' })
+      if (error) throw error
+    })
   const titles: Partial<Record<Page, string>> = {
     login: t('دخول', 'Sign in'),
-    ...(feed.length || !user ? { address: t('العنوان', 'Address') } : {}),
+    ...(addressTarget ? { address: t('العنوان', 'Address') } : {}),
     cart: s.checkout,
     track: t('تتبع الطلب', 'Track order'),
   }
@@ -477,15 +495,13 @@ function Customer({
           task={task}
           testPhone="500000101"
           done={(id) => {
-            if (db) {
-              if (user === id)
-                go(cart.length ? 'cart' : feed.length ? 'home' : 'address')
-              return
-            }
-            setDemo(id)
-            go(cart.length ? 'cart' : feed.length ? 'home' : 'address')
+            // A changed session restores via the effect. Reverification emits no change.
+            const next = loginDestination(db ? user : id, id, hasAddress, cart.length)
+            if (!next) return
+            if (!db) setDemo(id)
+            navigate(next)
           }}
-          guest={() => go(feed.length ? 'home' : 'address')}
+          guest={logged ? undefined : () => navigate(hasAddress ? 'home' : 'address')}
         />
       )
     if (page === 'address')
@@ -570,7 +586,8 @@ function Customer({
             on={() =>
               run(async () => {
                 await discover(pin, city)
-                confirmed.current = address
+                setConfirmed(address)
+                navigate('home')
                 if (db && pin && user) {
                   const saved: Address = { ...address, pin }
                   await saveAddress(user, saved)
@@ -580,22 +597,8 @@ function Customer({
           >
             {t('تأكيد العنوان', 'Confirm address')}
           </Button>
-          {logged && !feed.length && (
-            <Button
-              variant="ghost"
-              on={() =>
-                run(async () => {
-                  if (db) {
-                    const { error } = await db.auth.signOut({ scope: 'local' })
-                    if (error) throw error
-                    await clearAddress(user)
-                    return
-                  }
-                  setDemo('')
-                  go('login')
-                })
-              }
-            >
+          {logged && !hasAddress && (
+            <Button variant="ghost" on={signOut}>
               {t('تسجيل الخروج', 'Sign out')}
             </Button>
           )}
@@ -1227,37 +1230,7 @@ function Customer({
             <Button on={() => go('address')}>
               {short} · {street}
             </Button>
-            <Button
-              on={() =>
-                run(async () => {
-                  if (!user) return navigate('login')
-                  if (db) {
-                    const { error } = await db.auth.signOut({ scope: 'local' })
-                    if (error) throw error
-                    await clearAddress(user)
-                    return
-                  }
-                  setDemo('')
-                  setHistory([])
-                  setPin(undefined)
-                  confirmed.current = null
-                  setFeed([])
-                  setShort('')
-                  setDistrict('')
-                  setStreet('')
-                  setPostal('')
-                  setBuilding('')
-                  setRatings({})
-                  setPromo('')
-                  setVoucher('')
-                  setTip('0')
-                  setCart([])
-                  setActive(undefined)
-                  setBalance(db ? 0 : 120)
-                  go('login')
-                })
-              }
-            >
+            <Button on={signOut}>
               {logged
                 ? t('تسجيل الخروج', 'Sign out')
                 : t('تسجيل الدخول', 'Sign in')}
