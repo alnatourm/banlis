@@ -1,0 +1,24 @@
+# Banlis (بانليس) — Supabase Project & Edge Functions Configuration
+project_id = "banlis"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[functions.payment-webhook]
+# External payment gateways (Moyasar / HyperPay) authenticate via HMAC signatures,
+# not Supabase user JWTs.
+verify_jwt = false
+
+[functions.dispatch-rider]
+verify_jwt = true
+
+[functions.send-notification]
+verify_jwt = true

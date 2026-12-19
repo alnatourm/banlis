@@ -1,0 +1,38 @@
+# Banlis CODEOWNERS — proposal per docs/INFRA_PLAN_BANLIS.md §5.2
+#
+# Only the confirmed GitHub account (@alnatourm) exists today, so every path
+# maps to it. Replace the placeholder owner on each line once collaborator
+# accounts or teams exist:
+#   supabase/**            -> Database Engineer (@abu-el-hindi)
+#   apps/*-mobile/**       -> mobile owners
+#   packages/shared/**     -> tech lead
+#   .github/workflows/**   -> @ops
+#   infra/**               -> @ops
+#
+# GitHub ignores owners that do not exist, so this file is valid as written.
+
+*                           @alnatourm
+
+# Database and migrations
+/supabase/                  @alnatourm
+
+# Mobile surfaces
+/apps/customer-mobile/      @alnatourm
+/apps/rider-mobile/         @alnatourm
+
+# Web surfaces
+/apps/merchant-web/         @alnatourm
+/apps/admin-web/            @alnatourm
+
+# Shared domain logic
+/packages/shared/           @alnatourm
+/packages/api-client/       @alnatourm
+
+# CI, release automation, infrastructure
+/.github/workflows/         @alnatourm
+/.github/actions/           @alnatourm
+/infra/                     @alnatourm
+
+# Repository governance
+/.github/CODEOWNERS         @alnatourm
+/.github/PULL_REQUEST_TEMPLATE.md @alnatourm
